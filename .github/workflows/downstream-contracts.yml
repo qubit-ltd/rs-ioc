@@ -118,6 +118,11 @@ jobs:
           path: rust-common/rs-fs-registry
       - uses: actions/checkout@v4
         with:
+          repository: qubit-ltd/rs-fs
+          ref: f988470c0099fc4b744abfb7a75b02acf9520c7b
+          path: rust-common/rs-fs
+      - uses: actions/checkout@v4
+        with:
           repository: qubit-ltd/rs-config
           ref: d3238f9efafc82ee43fef5d4bae129ca9c4def88
           path: rust-common/rs-config
