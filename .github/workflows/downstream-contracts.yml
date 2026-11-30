@@ -44,6 +44,21 @@ jobs:
           path: rust-common/rs-execution-services
       - uses: actions/checkout@v4
         with:
+          repository: qubit-ltd/rs-config
+          ref: d3238f9efafc82ee43fef5d4bae129ca9c4def88
+          path: rust-common/rs-config
+      - uses: actions/checkout@v4
+        with:
+          repository: qubit-ltd/rs-value
+          ref: d594b41926777497bb194e1f19c2fe546648c01e
+          path: rust-common/rs-value
+      - uses: actions/checkout@v4
+        with:
+          repository: qubit-ltd/rs-datatype
+          ref: d536eca31db43939bde8ce0ec3503fcb5daa237f
+          path: rust-common/rs-datatype
+      - uses: actions/checkout@v4
+        with:
           repository: qubit-ltd/rs-executor
           ref: 1c543c4b2fd08d8e9fd04d8be7499c122c01be37
           path: rust-common/rs-executor
@@ -101,6 +116,21 @@ jobs:
           repository: qubit-ltd/rs-fs-registry
           ref: d3a6cacbc05bea970175db9cf6211680aa39c87c
           path: rust-common/rs-fs-registry
+      - uses: actions/checkout@v4
+        with:
+          repository: qubit-ltd/rs-config
+          ref: d3238f9efafc82ee43fef5d4bae129ca9c4def88
+          path: rust-common/rs-config
+      - uses: actions/checkout@v4
+        with:
+          repository: qubit-ltd/rs-value
+          ref: d594b41926777497bb194e1f19c2fe546648c01e
+          path: rust-common/rs-value
+      - uses: actions/checkout@v4
+        with:
+          repository: qubit-ltd/rs-datatype
+          ref: d536eca31db43939bde8ce0ec3503fcb5daa237f
+          path: rust-common/rs-datatype
       - name: Prepare local path dependencies
         working-directory: rust-common/rs-ioc
         run: ./.infra/bin/prepare-local-path-dependencies.sh
