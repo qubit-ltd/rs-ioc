@@ -57,6 +57,9 @@ jobs:
           repository: qubit-ltd/rs-tokio-executor
           ref: 44b010e714cdab03bfc78a85ae7d7309a3faf6c5
           path: rust-common/rs-tokio-executor
+      - name: Prepare local path dependencies
+        working-directory: rust-common/rs-ioc
+        run: ./.infra/bin/prepare-local-path-dependencies.sh
       - uses: dtolnay/rust-toolchain@1.94.0
       - name: Record source revisions
         working-directory: rust-common
@@ -95,14 +98,12 @@ jobs:
           path: rust-common/rs-event-bus
       - uses: actions/checkout@v4
         with:
-          repository: qubit-ltd/rs-config
-          ref: 98efea94b2d5b83c9f26f230d75e6cde202e1931
-          path: rust-common/rs-config
-      - uses: actions/checkout@v4
-        with:
           repository: qubit-ltd/rs-fs-registry
           ref: d3a6cacbc05bea970175db9cf6211680aa39c87c
           path: rust-common/rs-fs-registry
+      - name: Prepare local path dependencies
+        working-directory: rust-common/rs-ioc
+        run: ./.infra/bin/prepare-local-path-dependencies.sh
       - uses: dtolnay/rust-toolchain@1.94.0
       - name: Record historical source revisions
         working-directory: rust-common

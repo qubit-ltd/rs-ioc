@@ -6,6 +6,6 @@ publish = false
 
 [dependencies]
 qubit-ioc = { version = "^0.4" }
-qubit-config = { version = "^0.15" }
+qubit-config = { version = "^0.16", path = "../../../../../rs-config" }
 qubit-ioc-fixture-contracts = { path = "../contracts", version = "^0.0" }
 qubit-ioc-fixture-providers = { path = "../providers", version = "^0.0" }
