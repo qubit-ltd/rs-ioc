@@ -114,8 +114,6 @@ abort 回调。EventBus ticket 绑定关闭 generation，丢弃 ticket 不会取
 **这也是上述两个 ticket 构造器的使用前提：**升级时可能丢弃未使用的 Graceful 或
 Immediate ticket。EventBus 原 generation 的 ticket 在 Immediate 升级后仍能观察
 最终终止。
-[EventBus 集成夹具](https://github.com/qubit-ltd/rs-execution-services/blob/main/tests/fixtures/ioc_application_consumer/src/managed_event_bus.rs)
-验证跨 crate 契约，不代表已有生产应用采用。
 
 `ShutdownHandle::wait()` 借用句柄；取消该借用 future 后，句柄仍保留正在进行的等待和
 期限，再次调用 `wait()` 会继续观察同一 ticket。丢弃句柄会请求剩余资源 abort，
@@ -138,9 +136,8 @@ EventBus 的 graceful 回调调用 `request_shutdown(Graceful { timeout })`；�
 ticket。缺少 graceful 支持的组件会退回 abort，并
 记录在 `ShutdownReport::fallbacks()` 中。
 
-[ExecutionServices 集成夹具](https://github.com/qubit-ltd/rs-execution-services/blob/main/tests/fixtures/ioc_application_consumer/src/managed_execution_services.rs)
-把 `stop()` 用作立即取消、`shutdown()` 用作 graceful 请求、
-`await_termination()` 用作终止确认。它也是集成夹具，不是生产采用证据。调用方
+对于执行线程池，应把 `stop()` 用作立即取消、`shutdown()` 用作 graceful 请求、
+`await_termination()` 用作终止确认。调用方
 必须在终止等待完成前保持 Tokio 运行时存活；提前释放运行时可能使等待无法完成。
 
 ## 期限与排障

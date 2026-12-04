@@ -111,7 +111,7 @@ Disable default features to use the manual runtime; see the [`readme_manual` exa
 qubit-ioc = { version = "0.4", default-features = false }
 ```
 
-The [user guide](doc/user_guide.md) covers roots, profiles, selection rules, errors, and shutdown responsibilities. An independent downstream assembly example is maintained in the [`rs-execution-services` consumer fixture](https://github.com/qubit-ltd/rs-execution-services/blob/main/tests/fixtures/ioc_application_consumer/README.md). From that checkout, run `cargo run --manifest-path tests/fixtures/ioc_application_consumer/Cargo.toml`. This fixture verifies the cross-crate contract; it is not evidence of production adoption.
+The [user guide](doc/user_guide.md) covers roots, profiles, selection rules, errors, and shutdown responsibilities. The self-maintained [`ioc_cross_crate` fixture](tests/fixtures/ioc_cross_crate/) exercises external provider registration and application assembly; the [`public_definition_consumer` fixture](tests/fixtures/public_definition_consumer/) checks use of public definitions without default features.
 
 ## Limitations
 
@@ -151,9 +151,8 @@ If you already have sibling checkouts, verify their layout and the
 uncommitted changes; use a fresh clone for these commands. To validate a
 specific IoC revision, check out that revision in a fresh `rs-ioc` clone.
 Successful metadata output confirms the manifests load; it does not mean the
-tests passed. The sibling repositories shown here are the prerequisites for
-this workspace, not the complete dependency set of the `rs-execution-services`
-consumer fixture.
+tests passed. The sibling repositories shown here are the source prerequisites
+for this workspace and its self-maintained consumer fixtures.
 
 ## Testing
 

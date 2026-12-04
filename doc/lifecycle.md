@@ -271,8 +271,9 @@ cancelling its async observation does not cancel background shutdown.
 `ticket.wait(timeout)` bounds a synchronous observer, while IoC `WaitPolicy`
 bounds the async wait; neither forcibly kills a provider. A synchronous
 `shutdown` wrapped in `spawn_blocking` does not meet the abort request contract.
-The [downstream consumer](https://github.com/qubit-ltd/rs-execution-services/blob/main/tests/fixtures/ioc_application_consumer/README.md)
-shows the request/ticket adapter and the application's exit responsibility.
+The self-maintained lifecycle examples and tests in this repository cover the
+managed shutdown contract; applications remain responsible for observing their
+own resource shutdown.
 
 ## Migration from 0.2 to 0.3
 
@@ -299,14 +300,8 @@ construction/cleanup order. Exact-key and per-type indexes remove specific
 repeated candidate/member scans; the whole graph algorithm is not promised to
 be strictly linear, and no fixed timing or production speedup is guaranteed.
 
-Downstream lifecycle verification keeps separate
-[historical](https://github.com/qubit-ltd/rs-ioc/blob/f0f7c9a4c83265d3d73760551f8cc21162986a98/tests/fixtures/application_consumer/Cargo.toml) and
-[current](https://github.com/qubit-ltd/rs-ioc/blob/f0f7c9a4c83265d3d73760551f8cc21162986a98/tests/fixtures/application_consumer_current/Cargo.toml) locked
-snapshots. Both manifests and lockfiles now specify EventBus 0.20, but the
-historical lane retains its earlier consumer source and does not exercise the
-current request/ticket adapter. The workflow defines the external checkout
-revisions for each lane; IoC is the revision under test.
-The [current consumer fixture notes](https://github.com/qubit-ltd/rs-ioc/blob/f0f7c9a4c83265d3d73760551f8cc21162986a98/tests/fixtures/application_consumer_current/SOURCE.md)
-describe the adapter's verification scope and cleanup responsibilities on build
-failure and application exit.
+The self-maintained `tests/fixtures/ioc_cross_crate/` fixture verifies public
+cross-crate assembly contracts. Lifecycle behavior is covered by the crate's
+own lifecycle tests and runnable examples; downstream applications validate
+their resource adapters and exit handling in their own repositories.
 See the [current design](complete-design.md) for these boundaries.

@@ -111,8 +111,7 @@ cargo +1.94.0 metadata --locked --no-deps --format-version 1
 如果已有并列 checkout，请先核对目录布局和 `rs-config` revision。不要覆盖或切换带有
 未提交修改的现有仓库；上述命令应在新 clone 中执行。要验证某个特定 IoC revision，
 请在新的 `rs-ioc` clone 中检出该 revision。metadata 成功只表示 Cargo 能加载清单，
-不代表测试通过。这里列出的两个 sibling 仓库是本 workspace 的源码准备条件，
-并非 `rs-execution-services` 消费者夹具的全部依赖。
+不代表测试通过。这里列出的 sibling 仓库是本 workspace 及自维护消费方夹具的源码准备条件。
 
 ## 测试
 

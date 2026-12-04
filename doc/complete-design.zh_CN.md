@@ -175,9 +175,6 @@ Ready 的 poll 次数，并记录单次 poll 内完成工厂或 wait 的最大�
 当前契约由 `tests/`、宏 crate 测试和跨 crate fixture 验证，重点包括：显式安装和未安装 root 诊断；候选、ID、profile、替换及完整路径；同步/异步构造和取消；trait alias 的共享身份；配置 source 保留；托管 stop/wait 顺序、错误聚合和取消恢复；独立 feature 组合。公共 API 的精确签名以生成的 Rust API 文档为准。完整 worker 启停示例见[生命周期说明](lifecycle.zh_CN.md)与[可运行程序](../examples/app_lifecycle.rs)。
 
 
-下游验证保留两套独立 manifest/lock：`tests/fixtures/application_consumer/` 固定历史
-依赖快照，`tests/fixtures/application_consumer_current/` 使用经审查更新的当前快照。
-两条 CI lane 均运行 `check --locked`、`test --locked` 和 `run --locked`，并记录
-实际 checkout SHA、Rust 版本和 lock 的 SHA256。当前 lane 应固定包含最新生命周期
-夹具的已接受提交；历史 lane 只证明其所选旧源码的契约，不代表包含当前新增测试。
-升级快照时应一起更新依赖约束、SHA 和 lock，不使用浮动分支自动更新。
+公开消费方契约由仓库自维护的 `tests/fixtures/ioc_cross_crate/` 和
+`tests/fixtures/public_definition_consumer/` 验证。CI 使用 IoC crate 和其声明的上游依赖
+检查这些夹具；不同下游应用与其依赖之间的集成行为由相应应用验证。

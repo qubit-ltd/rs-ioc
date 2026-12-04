@@ -321,12 +321,9 @@ and recovery. Exact public signatures are defined by the generated Rust API
 documentation.
 
 
-Downstream verification keeps separate manifests and locks:
-`tests/fixtures/application_consumer/` fixes the historical dependency snapshot;
-`tests/fixtures/application_consumer_current/` holds a reviewed current snapshot.
-Both CI lanes run `check --locked`, `test --locked`, and `run --locked`, recording
-actual checkout SHAs, the Rust version, and the lock's SHA256. The current lane
-must pin an accepted commit containing the latest lifecycle fixture. The
-historical lane only proves contracts present in its selected source, rather
-than inclusion of new tests. Upgrade dependency constraints, SHAs, and locks
-together; neither lane follows a floating branch automatically.
+The public consumer contracts are exercised by the self-maintained
+`tests/fixtures/ioc_cross_crate/` and
+`tests/fixtures/public_definition_consumer/` fixtures. CI checks their source
+against the IoC crate and its declared upstream dependencies. Integration
+behavior between separate downstream applications and their dependencies is
+verified by those applications.

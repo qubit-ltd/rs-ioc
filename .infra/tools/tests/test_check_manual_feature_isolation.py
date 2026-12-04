@@ -40,15 +40,15 @@ class ParseTreeTests(unittest.TestCase):
 
 
 class CommandTests(unittest.TestCase):
-    def test_current_consumer_uses_locked_normal_tree(self):
+    def test_cross_crate_manual_fixture_uses_locked_normal_tree(self):
         command = CHECKER.build_tree_command(
-            "tests/fixtures/application_consumer_current/Cargo.toml",
-            "ioc-downstream-consumer-current",
+            "tests/fixtures/ioc_cross_crate/Cargo.toml",
+            "qubit-ioc-fixture-manual",
         )
         self.assertEqual(command[0:7], [
             "cargo", "+1.94.0", "tree", "--manifest-path",
-            "tests/fixtures/application_consumer_current/Cargo.toml",
-            "-p", "ioc-downstream-consumer-current",
+            "tests/fixtures/ioc_cross_crate/Cargo.toml",
+            "-p", "qubit-ioc-fixture-manual",
         ])
         self.assertEqual(command[-2:], ["none", "--locked"])
 

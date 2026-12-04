@@ -428,9 +428,9 @@ cargo test --manifest-path tests/fixtures/ioc_cross_crate/Cargo.toml
 If the configuration subtree is absent, construction returns `BuildFailure` with
 `BuildError::ConfigReadFailed` as its cause; its source chain retains the original `ConfigError`. To activate the optional preview provider, call `assemble(config, &["default", "preview"])`; an inactive provider is absent from the built context. The fixture's integration tests assert both outcomes.
 
-A separate downstream fixture, `rs-execution-services/tests/fixtures/ioc_application_consumer/src/main.rs`, demonstrates the resource lifecycle boundary: it installs managed `ExecutionServices` and `EventBus`, obtains shared services after build, uses `Application::begin_shutdown(ShutdownMode::Graceful)` on normal exit,
-`Immediate` on failure, and awaits `ShutdownHandle::wait()`. Its EventBus adapter
-uses `request_shutdown` plus a ticket and `wait_async()`: synchronous
+A managed resource lifecycle example is available in `examples/app_lifecycle.rs`: it builds an application, retains its owner, and calls `Application::begin_shutdown(ShutdownMode::Graceful)` on normal exit,
+`Immediate` on failure, and awaits `ShutdownHandle::wait()`. For EventBus adapters,
+use `request_shutdown` plus a ticket and `wait_async()`: synchronous
 `EventBus::shutdown(Immediate)` would still wait in a stop callback. These snippets come from different fixtures with different purposes; use them as contract references and keep application-specific configuration and external side effects in the consuming application.
 
 Use an async factory when construction itself must await I/O. `#[bean] async fn`,

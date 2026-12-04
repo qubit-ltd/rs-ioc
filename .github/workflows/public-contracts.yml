@@ -1,0 +1,46 @@
+name: Public contracts
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  consumer-fixtures:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: rust-common/rs-ioc
+      - uses: actions/checkout@v4
+        with:
+          repository: qubit-ltd/rs-config
+          ref: bfa14cb208ce1d0667d97e8e80e6022573149837
+          path: rust-common/rs-config
+      - uses: actions/checkout@v4
+        with:
+          repository: qubit-ltd/rs-value
+          ref: 61db4458f5b133939d9126a7cd416bab2a8116b0
+          path: rust-common/rs-value
+      - uses: actions/checkout@v4
+        with:
+          repository: qubit-ltd/rs-datatype
+          ref: dca68d7910bc27afabe371fe47530222c03b8f70
+          path: rust-common/rs-datatype
+      - uses: dtolnay/rust-toolchain@1.94.0
+      - name: Validate cross-crate consumer fixture
+        working-directory: rust-common/rs-ioc
+        run: |
+          cargo +1.94.0 check --locked --all-targets --manifest-path tests/fixtures/ioc_cross_crate/Cargo.toml
+          cargo +1.94.0 test --locked --manifest-path tests/fixtures/ioc_cross_crate/Cargo.toml
+          python3 .infra/tools/check-manual-feature-isolation.py
+      - name: Validate public definition consumer fixture
+        working-directory: rust-common/rs-ioc
+        run: |
+          cargo +1.94.0 check --locked --all-targets --manifest-path tests/fixtures/public_definition_consumer/Cargo.toml
+          cargo +1.94.0 test --locked --manifest-path tests/fixtures/public_definition_consumer/Cargo.toml

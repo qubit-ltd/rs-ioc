@@ -370,8 +370,8 @@ cargo test --manifest-path tests/fixtures/ioc_cross_crate/Cargo.toml
 若配置子树缺失，构造返回 `BuildFailure`，其 cause 为
 `BuildError::ConfigReadFailed`，source 链保留原始 `ConfigError`。需要启用可选 preview provider 时，调用 `assemble(config, &["default", "preview"])`；未激活的定义不会出现在 context 中。夹具集成测试覆盖了这两种结果。
 
-另一个下游夹具 `rs-execution-services/tests/fixtures/ioc_application_consumer/src/main.rs` 展示托管资源生命周期：安装托管的 `ExecutionServices` 与 `EventBus`，构建后取得共享服务，正常退出通过 `Application::begin_shutdown(ShutdownMode::Graceful)` 请求排空，
-失败走 `Immediate`，再等待 `ShutdownHandle::wait()`。EventBus adapter 使用
+托管资源生命周期示例见 `examples/app_lifecycle.rs`：构建应用并保留 owner，正常退出时通过 `Application::begin_shutdown(ShutdownMode::Graceful)` 请求排空，
+失败走 `Immediate`，再等待 `ShutdownHandle::wait()`。接入 EventBus adapter 时使用
 `request_shutdown`、ticket 和 `wait_async()`；同步 `EventBus::shutdown(Immediate)`
 仍会在停止回调中等待。这些片段来自不同夹具、承担不同验证目标；应用仍需自行处理配置来源和外部副作用。
 

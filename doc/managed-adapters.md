@@ -131,8 +131,7 @@ identifies a shutdown generation; dropping it does not cancel background
 shutdown. **That Drop behavior is required by these ticket constructors:** an
 unused graceful or Immediate ticket can be discarded during an upgrade. The
 EventBus ticket for the original generation also keeps observing final
-termination after Immediate escalation. The [EventBus integration fixture](https://github.com/qubit-ltd/rs-execution-services/blob/main/tests/fixtures/ioc_application_consumer/src/managed_event_bus.rs)
-checks this adapter as a cross crate contract, not as production adoption.
+termination after Immediate escalation.
 
 `ShutdownHandle::wait()` borrows the handle. Cancelling that borrowing future
 retains the active wait and deadline; calling `wait()` again resumes the same
@@ -161,10 +160,9 @@ future and discards the new ticket. If wait has not started, the new ticket
 replaces the pending graceful ticket. Missing graceful support is an explicit
 fallback reported by `ShutdownReport::fallbacks()`.
 
-The [ExecutionServices integration fixture](https://github.com/qubit-ltd/rs-execution-services/blob/main/tests/fixtures/ioc_application_consumer/src/managed_execution_services.rs)
-separates `stop()` for immediate cancellation, `shutdown()` for a graceful
-request, and `await_termination()` for confirmation. It is also an integration
-fixture, not production adoption evidence. The caller must keep its Tokio
+For an execution pool, separate `stop()` for immediate cancellation,
+`shutdown()` for a graceful request, and `await_termination()` for confirmation.
+The caller must keep its Tokio
 runtime alive until the termination wait finishes; dropping the runtime first
 can prevent the wait from completing.
 
