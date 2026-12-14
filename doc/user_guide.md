@@ -4,8 +4,8 @@
 
 This guide is for Rust application authors using `qubit-ioc` 0.4.2. It explains
 how to assemble application-wide shared components,
-diagnose startup failures, and manage their lifetime. Rust 1.94 or newer is
-required by the package manifest.
+diagnose startup failures, and manage their lifetime. Rust 1.100.1 or newer is
+required by the runtime package manifest.
 
 ## Conceptual model
 
@@ -88,7 +88,8 @@ For a repository example with explicit startup and shutdown calls, run
 When a provider constructs values with free functions, use `#[bean]` to turn
 those functions into installable definitions. This runnable introductory
 example verifies a default marker, a custom marker, and a module containing
-related beans. It uses Rust 2024, Rust 1.94, and only the `macros` feature:
+related beans. It uses Rust 2024 and only the `macros` feature. The proc-macro crate has a
+Rust 1.94 MSRV; running this workspace example requires Rust 1.100.1:
 
 ```toml
 qubit-ioc = { version = "0.4", default-features = false, features = ["macros"] }
@@ -156,7 +157,7 @@ The three roots select the definitions; the assertions observe `1`, `2`, and
 [repository example](../examples/readme_beans.rs) from this checkout:
 
 ```bash
-cargo +1.94.0 run --example readme_beans --no-default-features --features macros --locked
+cargo +1.100.1 run --example readme_beans --no-default-features --features macros --locked
 ```
 
 In a provider crate, export a registration entry point and let the consuming
@@ -468,14 +469,14 @@ example, `builder` is the configured `ContainerBuilder`, and
 The application prepares the builder and shutdown signal and provides the
 Tokio executor. The guide checker runs this complete demonstration. The application still supplies the executor and shutdown signal.
 
+The example requires `qubit-atomic = "^0.19"` in the reader's project dependencies.
+
 <!-- guide-rust: id=cancellation mode=run features=none -->
 ```rust
 use std::error::Error;
 use std::future::Future;
-use std::sync::{
-    Arc,
-    atomic::{AtomicUsize, Ordering},
-};
+use std::sync::Arc;
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use tokio::sync::oneshot;
 use qubit_ioc::{
     BuildSessionError, ContainerBuilder, Dependency, FactoryError, Managed, ShutdownMode,
@@ -525,11 +526,11 @@ async fn demonstrate_cancellation() -> Result<(), Box<dyn Error>> {
             Ok(Managed::asynchronous(
                 Arc::new(Worker),
                 move |_| {
-                    abort_count.fetch_add(1, Ordering::SeqCst);
+                    abort_count.seq_cst().fetch_add(1);
                     Ok(())
                 },
                 move |_| Box::pin(async move {
-                    wait_count.fetch_add(1, Ordering::SeqCst);
+                    wait_count.seq_cst().fetch_add(1);
                     Ok(())
                 }),
             ))
@@ -548,7 +549,7 @@ async fn demonstrate_cancellation() -> Result<(), Box<dyn Error>> {
     builder.register_factory::<Later, _>(
         &[Dependency::of::<Startup>()],
         move |_| {
-            later_count.fetch_add(1, Ordering::SeqCst);
+            later_count.seq_cst().fetch_add(1);
             Ok(Arc::new(Later))
         },
     )?;
@@ -558,9 +559,9 @@ async fn demonstrate_cancellation() -> Result<(), Box<dyn Error>> {
         let _ = started_rx.await;
     }).await;
 
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(waits.load(Ordering::SeqCst), 1);
-    assert_eq!(later_calls.load(Ordering::SeqCst), 0);
+    assert_eq!(aborts.load_seq_cst(), 1);
+    assert_eq!(waits.load_seq_cst(), 1);
+    assert_eq!(later_calls.load_seq_cst(), 0);
     Ok(())
 }
 

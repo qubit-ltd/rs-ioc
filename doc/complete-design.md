@@ -30,8 +30,9 @@ automatic shutdown for unmanaged resources.
 ## 2. Packages and features
 
 The workspace contains the `qubit-ioc` runtime and `qubit-ioc-macros` proc
-macro crate. The package uses Rust 2024 and requires Rust 1.94. Default
-features are `macros` and `config`.
+macro crate. The runtime package uses Rust 2024 and requires Rust 1.100.1. The independent
+proc-macro crate retains its Rust 1.94 MSRV. Default features are `macros` and
+`config`.
 
 | Feature | Capability |
 | --- | --- |

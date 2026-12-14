@@ -47,7 +47,7 @@ RAII guard 收尾。
 one-shot 停止信号，等待 task handle 并检查任务确实退出：
 
 ```bash
-cargo +1.94.0 run --example app_lifecycle --no-default-features --locked
+cargo +1.100.1 run --example app_lifecycle --no-default-features --locked
 ```
 
 Tokio 是示例依赖，IoC 核心不依赖它。没有独立排空协议的 worker 可以在 Graceful

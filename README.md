@@ -3,7 +3,7 @@
 [![Rust CI](https://github.com/qubit-ltd/rs-ioc/actions/workflows/ci.yml/badge.svg)](https://github.com/qubit-ltd/rs-ioc/actions/workflows/ci.yml)
 [![Coverage](https://img.shields.io/endpoint?url=https://qubit-ltd.github.io/rs-ioc/coverage-badge.json)](https://qubit-ltd.github.io/rs-ioc/coverage/)
 [![Crates.io](https://img.shields.io/crates/v/qubit-ioc.svg?color=blue)](https://crates.io/crates/qubit-ioc)
-[![Rust](https://img.shields.io/badge/rust-1.94+-blue.svg?logo=rust)](https://www.rust-lang.org)
+[![Rust](https://img.shields.io/badge/rust-1.100.1+-blue.svg?logo=rust)](https://www.rust-lang.org)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![中文文档](https://img.shields.io/badge/文档-中文版-blue.svg)](README.zh_CN.md)
 
@@ -143,7 +143,7 @@ git clone https://github.com/qubit-ltd/rs-ioc.git rs-ioc
 git clone https://github.com/qubit-ltd/rs-config.git rs-config
 git -C rs-config checkout --detach 98efea94b2d5b83c9f26f230d75e6cde202e1931
 cd rs-ioc
-cargo +1.94.0 metadata --locked --no-deps --format-version 1
+cargo +1.100.1 metadata --locked --no-deps --format-version 1
 ```
 
 If you already have sibling checkouts, verify their layout and the
@@ -184,7 +184,7 @@ public API documentation and tests current. Use `.infra/bin/align-ci.sh` to
 apply this project's formatting and `.infra/bin/style-check.sh` (or
 `.infra/bin/ci-check.sh`) to verify it. The project style tool uses
 `nightly-2026-06-05`; plain `cargo fmt --all --check` with the package's Rust
-1.94 toolchain is not the project's formatting gate.
+1.100.1 toolchain is not the project's formatting gate.
 
 ## Author
 

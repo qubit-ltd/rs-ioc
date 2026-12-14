@@ -3,7 +3,7 @@
 [![Rust CI](https://github.com/qubit-ltd/rs-ioc/actions/workflows/ci.yml/badge.svg)](https://github.com/qubit-ltd/rs-ioc/actions/workflows/ci.yml)
 [![Coverage](https://img.shields.io/endpoint?url=https://qubit-ltd.github.io/rs-ioc/coverage-badge.json)](https://qubit-ltd.github.io/rs-ioc/coverage/)
 [![Crates.io](https://img.shields.io/crates/v/qubit-ioc.svg?color=blue)](https://crates.io/crates/qubit-ioc)
-[![Rust](https://img.shields.io/badge/rust-1.94+-blue.svg?logo=rust)](https://www.rust-lang.org)
+[![Rust](https://img.shields.io/badge/rust-1.100.1+-blue.svg?logo=rust)](https://www.rust-lang.org)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![English Document](https://img.shields.io/badge/Document-English-blue.svg)](README.md)
 
@@ -105,7 +105,7 @@ git clone https://github.com/qubit-ltd/rs-ioc.git rs-ioc
 git clone https://github.com/qubit-ltd/rs-config.git rs-config
 git -C rs-config checkout --detach 98efea94b2d5b83c9f26f230d75e6cde202e1931
 cd rs-ioc
-cargo +1.94.0 metadata --locked --no-deps --format-version 1
+cargo +1.100.1 metadata --locked --no-deps --format-version 1
 ```
 
 如果已有并列 checkout，请先核对目录布局和 `rs-config` revision。不要覆盖或切换带有
@@ -137,7 +137,7 @@ Copyright (c) 2025 - 2026. Haixing Hu. All rights reserved.
 
 ## 贡献
 
-欢迎贡献。请遵循 Rust API 指南，及时更新公共 API 文档与测试。使用 `.infra/bin/align-ci.sh` 按项目规则格式化，再用 `.infra/bin/style-check.sh` 或 `.infra/bin/ci-check.sh` 检查。项目样式工具使用 `nightly-2026-06-05`；普通 `cargo fmt --all --check` 使用包要求的 Rust 1.94 工具链，结果不代表项目格式化门禁，应以项目检查结果为准。
+欢迎贡献。请遵循 Rust API 指南，及时更新公共 API 文档与测试。使用 `.infra/bin/align-ci.sh` 按项目规则格式化，再用 `.infra/bin/style-check.sh` 或 `.infra/bin/ci-check.sh` 检查。项目样式工具使用 `nightly-2026-06-05`；普通 `cargo fmt --all --check` 使用运行时要求的 Rust 1.100.1 工具链，结果不代表项目格式化门禁，应以项目检查结果为准。
 
 ## 作者
 

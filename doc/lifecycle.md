@@ -44,7 +44,7 @@ Tokio task inside a factory, sends a one-shot stop signal, awaits its task
 handle, and verifies that it exited:
 
 ```bash
-cargo +1.94.0 run --example app_lifecycle --no-default-features --locked
+cargo +1.100.1 run --example app_lifecycle --no-default-features --locked
 ```
 
 Tokio is an example dependency; the IoC runtime does not depend on it. A worker
