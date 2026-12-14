@@ -24,7 +24,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: qubit-ltd/rs-atomic
-          ref: 2cc8150f019ba8827ece1d88327a8aa46af84f12
+          ref: b67c6dbff44b871063cfb9d439cabca1093d3bd0
           path: rust-common/rs-atomic
       - name: Prepare local path dependencies
         working-directory: rust-common/rs-ioc
