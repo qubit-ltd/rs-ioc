@@ -10,7 +10,7 @@
 
 ## 2. 包与 feature
 
-workspace 包含运行时 `qubit-ioc` 与过程宏 `qubit-ioc-macros`。Edition 为 2024，MSRV 为 Rust 1.94。默认 feature 是 `macros + config`。
+workspace 包含运行时 `qubit-ioc` 与过程宏 `qubit-ioc-macros`。运行时 Edition 为 2024，MSRV 为 Rust 1.100.1；可独立构建的过程宏 crate 保持 Rust 1.94 MSRV。默认 feature 是 `macros + config`。
 
 | Feature | 能力 |
 | --- | --- |

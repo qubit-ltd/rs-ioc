@@ -22,7 +22,8 @@ the two packages do not need identical version numbers.
 
 ## Installation
 
-The workspace uses Rust 2024 and requires Rust 1.94 or newer. Applications
+This proc-macro crate retains its Rust 1.94 MSRV. The workspace runtime
+requires Rust 1.100.1; run host examples with that toolchain. Applications
 should depend on the runtime facade from crates.io:
 
 ```toml
@@ -47,7 +48,7 @@ The [complete function bean example](https://github.com/qubit-ltd/rs-ioc/blob/ma
 all three forms. From the repository root, run:
 
 ```bash
-cargo +1.94.0 run --example readme_beans --no-default-features --features macros --locked
+cargo +1.100.1 run --example readme_beans --no-default-features --features macros --locked
 ```
 
 Async beans require `build_async()` or `build_all_async()` and an application

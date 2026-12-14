@@ -3,7 +3,7 @@
 [English user guide](user_guide.md) · [项目 README](../README.zh_CN.md)
 
 本手册面向使用 `qubit-ioc` 0.4.2 的 Rust 应用开发者，介绍如何在启动时组装
-应用级共享组件、定位构建问题，以及安排资源关闭。项目要求 Rust 1.94 或更新版本。
+应用级共享组件、定位构建问题，以及安排资源关闭。运行时要求 Rust 1.100.1 或更新版本。
 建议先完成下面的共享设置场景，再按需要阅读 bean、构建范围、失败清理和生命周期专题。
 
 ## 概念模型
@@ -81,7 +81,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 provider 通过自由函数创建值时，可以用 `#[bean]` 为函数生成可安装的定义。
 下面的入门练习展示默认 marker、自定义 marker，以及按模块组织的配置组。
-它使用 Rust 2024、Rust 1.94，只需启用 `macros`：
+它使用 Rust 2024，只需启用 `macros`。过程宏 crate 的 MSRV 是 Rust 1.94；运行本 workspace 示例需要 Rust 1.100.1：
 
 ```toml
 qubit-ioc = { version = "0.4", default-features = false, features = ["macros"] }
@@ -145,7 +145,7 @@ bean，不执行工厂。这个分组功能不依赖 `config`，而通过 `#[val
 同一份[完整示例](../examples/readme_beans.rs)：
 
 ```bash
-cargo +1.94.0 run --example readme_beans --no-default-features --features macros --locked
+cargo +1.100.1 run --example readme_beans --no-default-features --features macros --locked
 ```
 
 实际 provider crate 应导出注册入口，由消费应用在启动时调用。只有构造过程需要等待时，
@@ -475,14 +475,14 @@ future；`tokio::select!` 只是 Tokio 应用的选择写法示例，`qubit-ioc`
 或任何其他异步执行器。
 应用负责准备 builder、关闭信号并提供 Tokio 执行器。下面的完整演示由指南检查器运行，应用仍负责提供执行器和关闭信号。
 
+读者项目需要添加依赖 `qubit-atomic = "^0.19"`。
+
 <!-- guide-rust: id=cancellation mode=run features=none -->
 ```rust
 use std::error::Error;
 use std::future::Future;
-use std::sync::{
-    Arc,
-    atomic::{AtomicUsize, Ordering},
-};
+use std::sync::Arc;
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use tokio::sync::oneshot;
 use qubit_ioc::{
     BuildSessionError, ContainerBuilder, Dependency, FactoryError, Managed, ShutdownMode,
@@ -532,11 +532,11 @@ async fn demonstrate_cancellation() -> Result<(), Box<dyn Error>> {
             Ok(Managed::asynchronous(
                 Arc::new(Worker),
                 move |_| {
-                    abort_count.fetch_add(1, Ordering::SeqCst);
+                    abort_count.seq_cst().fetch_add(1);
                     Ok(())
                 },
                 move |_| Box::pin(async move {
-                    wait_count.fetch_add(1, Ordering::SeqCst);
+                    wait_count.seq_cst().fetch_add(1);
                     Ok(())
                 }),
             ))
@@ -555,7 +555,7 @@ async fn demonstrate_cancellation() -> Result<(), Box<dyn Error>> {
     builder.register_factory::<Later, _>(
         &[Dependency::of::<Startup>()],
         move |_| {
-            later_count.fetch_add(1, Ordering::SeqCst);
+            later_count.seq_cst().fetch_add(1);
             Ok(Arc::new(Later))
         },
     )?;
@@ -565,9 +565,9 @@ async fn demonstrate_cancellation() -> Result<(), Box<dyn Error>> {
         let _ = started_rx.await;
     }).await;
 
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(waits.load(Ordering::SeqCst), 1);
-    assert_eq!(later_calls.load(Ordering::SeqCst), 0);
+    assert_eq!(aborts.load_seq_cst(), 1);
+    assert_eq!(waits.load_seq_cst(), 1);
+    assert_eq!(later_calls.load_seq_cst(), 0);
     Ok(())
 }
 

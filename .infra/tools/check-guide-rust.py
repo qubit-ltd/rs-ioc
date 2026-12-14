@@ -406,14 +406,14 @@ def validate_pair(
 
 
 def cargo_command(snippet: Snippet, manifest_path: Path) -> list[str]:
-    """Build the Rust 1.94 command for one complete guide example."""
+    """Build the Rust 1.100.1 command for one complete guide example."""
     if snippet.mode == "skip":
         raise ValueError("skip snippets do not have Cargo commands")
     if snippet.mode == "run":
         action = ["run", "--quiet"]
     else:
         action = ["check", "--lib"]
-    return ["cargo", "+1.94.0", *action, "--manifest-path", str(manifest_path)]
+    return ["cargo", "+1.100.1", *action, "--manifest-path", str(manifest_path)]
 
 
 def _manifest(snippet: Snippet) -> str:
@@ -423,10 +423,14 @@ def _manifest(snippet: Snippet) -> str:
         '\ntokio = { version = "1.53", features = ["macros", "rt", "sync", "time"] }'
         if snippet.id in async_examples else ""
     )
+    atomic = (
+        f'\nqubit-atomic = {{ version = "^0.19", path = "{REPOSITORY_ROOT.parent / "rs-atomic"}" }}\n'
+        if snippet.id == "cancellation" else ""
+    )
     return (
         "[package]\nname = \"guide-example\"\nversion = \"0.0.0\"\n"
         "edition = \"2024\"\n\n[dependencies]\n"
-        f"qubit-ioc = {{ path = \"{REPOSITORY_ROOT}\", default-features = false{features} }}{tokio}\n"
+        f"qubit-ioc = {{ path = \"{REPOSITORY_ROOT}\", default-features = false{features} }}{tokio}{atomic}\n"
     )
 
 

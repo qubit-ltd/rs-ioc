@@ -19,7 +19,7 @@ qubit-ioc-macros 0.3.2。应用应通过运行时 facade 使用宏，由其依�
 
 ## 安装
 
-workspace 使用 Rust 2024，要求 Rust 1.94 或更新版本。应用应从 crates.io 依赖运行时 facade：
+本过程宏 crate 保持 Rust 1.94 MSRV；workspace 运行时要求 Rust 1.100.1，宿主示例应使用该工具链运行。应用应从 crates.io 依赖运行时 facade：
 
 ```toml
 [dependencies]
@@ -41,7 +41,7 @@ qubit-ioc = { version = "0.4", default-features = false, features = ["macros"] }
 [完整函数 bean 示例](https://github.com/qubit-ltd/rs-ioc/blob/main/examples/readme_beans.rs) 展示了这三种写法。在仓库根目录运行：
 
 ```bash
-cargo +1.94.0 run --example readme_beans --no-default-features --features macros --locked
+cargo +1.100.1 run --example readme_beans --no-default-features --features macros --locked
 ```
 
 异步 bean 需要 `build_async()` 或 `build_all_async()`，由应用提供执行器。
