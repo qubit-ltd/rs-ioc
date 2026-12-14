@@ -10,7 +10,6 @@
 #[allow(dead_code)]
 mod support;
 
-use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::future::Future;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -19,6 +18,7 @@ use std::task::Poll;
 use std::task::Wake;
 use std::task::Waker;
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use qubit_ioc::BindingOptions;
 use qubit_ioc::ContainerBuilder;
 use qubit_ioc::Managed;

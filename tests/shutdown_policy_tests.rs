@@ -8,10 +8,10 @@
 
 mod support;
 
-use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::sync::Arc;
 use std::time::Duration;
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use qubit_ioc::Application;
 use qubit_ioc::BindingKey;
 use qubit_ioc::BuildError;

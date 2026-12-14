@@ -5,7 +5,6 @@
 //
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
-use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::error::Error;
 use std::future::Future;
 use std::pin::pin;
@@ -14,6 +13,7 @@ use std::task::Context;
 use std::task::Poll;
 use std::task::Waker;
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 #[cfg(feature = "config")]
 use qubit_config::Config;
 #[cfg(feature = "config")]

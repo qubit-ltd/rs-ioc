@@ -7,8 +7,9 @@
 // =============================================================================
 //! Graph validation contracts that are unavailable through the public builder.
 
-use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::sync::Arc;
+
+use qubit_atomic::atomic::primitive::AtomicUsize;
 
 use crate::binding::PendingBinding;
 use crate::binding::PendingDefinition;

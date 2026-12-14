@@ -7,10 +7,10 @@
 // =============================================================================
 #![cfg(feature = "config")]
 
-use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::error::Error;
 use std::sync::Arc;
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use qubit_config::Config;
 use qubit_config::ConfigError;
 use qubit_ioc::BuildError;

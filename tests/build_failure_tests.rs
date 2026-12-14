@@ -7,7 +7,6 @@
 // =============================================================================
 //! Public rollback ownership and immediate build failure regressions.
 
-use qubit_atomic::atomic::primitive::{AtomicBool, AtomicUsize};
 use std::error::Error;
 use std::future::Future;
 use std::future::poll_fn;
@@ -21,6 +20,8 @@ use std::task::Poll;
 use std::task::Waker;
 use std::time::Duration;
 
+use qubit_atomic::atomic::primitive::AtomicBool;
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use qubit_ioc::BindingKey;
 use qubit_ioc::BuildError;
 use qubit_ioc::BuildFailure;

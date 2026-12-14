@@ -5,7 +5,6 @@
 //
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
-use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::future::Future;
 use std::pin::pin;
 use std::sync::Arc;
@@ -14,6 +13,7 @@ use std::task::Context;
 use std::task::Poll;
 use std::task::Waker;
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use qubit_ioc::BindingOptions;
 use qubit_ioc::BuildError;
 use qubit_ioc::CleanupError;

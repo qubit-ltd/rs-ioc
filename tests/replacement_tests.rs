@@ -8,9 +8,9 @@
 
 #![allow(clippy::result_large_err)]
 
-use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::sync::Arc;
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use qubit_ioc::BindingKey;
 use qubit_ioc::BindingOptions;
 use qubit_ioc::BuildError;
