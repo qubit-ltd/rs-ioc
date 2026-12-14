@@ -16,7 +16,7 @@ DEFAULT_PACKAGE = "qubit-ioc-fixture-manual"
 
 def build_tree_command(manifest_path: str, package: str) -> list[str]:
     return [
-        "cargo", "+1.94.0", "tree", "--manifest-path", manifest_path,
+        "cargo", "+1.100.1", "tree", "--manifest-path", manifest_path,
         "-p", package, "-e", "normal", "--format", "{p}|{f}",
         "--depth", "1", "--prefix", "none", "--locked",
     ]

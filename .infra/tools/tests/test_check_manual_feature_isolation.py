@@ -46,7 +46,7 @@ class CommandTests(unittest.TestCase):
             "qubit-ioc-fixture-manual",
         )
         self.assertEqual(command[0:7], [
-            "cargo", "+1.94.0", "tree", "--manifest-path",
+            "cargo", "+1.100.1", "tree", "--manifest-path",
             "tests/fixtures/ioc_cross_crate/Cargo.toml",
             "-p", "qubit-ioc-fixture-manual",
         ])
