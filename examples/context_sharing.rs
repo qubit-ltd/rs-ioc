@@ -9,10 +9,10 @@
 
 use std::error::Error;
 use std::sync::Arc;
-use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::thread;
 use std::time::Duration;
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use qubit_ioc::ContainerBuilder;
 use qubit_ioc::Managed;
 use qubit_ioc::ShutdownMode;
