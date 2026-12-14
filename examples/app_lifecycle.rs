@@ -11,8 +11,7 @@ use std::error::Error;
 use std::io;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicBool;
-use std::sync::atomic::Ordering;
+use qubit_atomic::atomic::primitive::AtomicBool;
 use std::time::Duration;
 
 use qubit_ioc::CleanupError;
@@ -63,7 +62,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             let task_finished = Arc::clone(&finished);
             let task = spawn(async move {
                 let _ = stop_receiver.await;
-                task_finished.store(true, Ordering::Release);
+                task_finished.store(true);
             });
             let worker = Arc::new(Worker {
                 finished,
@@ -116,7 +115,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         let worker = worker?;
         cleanup?;
-        assert!(worker.finished.load(Ordering::Acquire));
+        assert!(worker.finished.load());
         Ok::<(), Box<dyn Error>>(())
     })?;
     Ok(())

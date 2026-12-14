@@ -13,7 +13,6 @@ mod internal;
 
 use std::any::TypeId;
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 
 pub(crate) use internal::BuiltBinding;
 use internal::ContextInner;
@@ -77,7 +76,7 @@ impl ApplicationContext {
     /// `state` is the lifecycle transition to publish to every clone sharing
     /// this context; it is stored with release ordering.
     pub(crate) fn publish_state(&self, state: ApplicationState) {
-        self.inner.state.store(state as u8, Ordering::Release);
+        self.inner.state.store(state as u8);
     }
 
     /// Returns the latest lifecycle state published by the unique owner.
@@ -94,7 +93,7 @@ impl ApplicationContext {
     /// this version recognises.
     #[inline]
     pub fn state(&self) -> ApplicationState {
-        match self.inner.state.load(Ordering::Acquire) {
+        match self.inner.state.load() {
             0 => ApplicationState::Running,
             1 => ApplicationState::ShuttingDown,
             2 => ApplicationState::Closed,

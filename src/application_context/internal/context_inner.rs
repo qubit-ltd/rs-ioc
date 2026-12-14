@@ -7,7 +7,7 @@
 // =============================================================================
 //! Shared immutable query data and atomically published lifecycle state.
 
-use std::sync::atomic::AtomicU8;
+use qubit_atomic::atomic::primitive::AtomicU8;
 
 use super::built_binding::BuiltBinding;
 use super::query_index::QueryIndex;

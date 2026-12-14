@@ -9,8 +9,7 @@
 
 use std::error::Error;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::thread;
 use std::time::Duration;
 
@@ -34,7 +33,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     builder.register_managed_factory::<String, _>(&[], move |_| {
         let stops = Arc::clone(&captured);
         Ok(Managed::synchronous(Arc::new(String::from("shared")), move |_| {
-            stops.fetch_add(1, Ordering::SeqCst);
+            stops.seq_cst().fetch_add(1);
             Ok(())
         }))
     })?;
@@ -80,6 +79,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     drop(expected);
     let mut shutdown = application.begin_shutdown(ShutdownMode::Graceful);
     runtime.block_on(shutdown.wait())?;
-    assert_eq!(stops.load(Ordering::SeqCst), 1);
+    assert_eq!(stops.load_seq_cst(), 1);
     Ok(())
 }
