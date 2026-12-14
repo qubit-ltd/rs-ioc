@@ -7,10 +7,9 @@
 // =============================================================================
 use std::io;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use ioc::ContainerBuilder;
 use ioc::Managed;
 use ioc::ShutdownMode;
@@ -19,13 +18,13 @@ use ioc::bean;
 use tokio::runtime::Builder;
 use tokio::time::sleep;
 
-static STOPS: AtomicUsize = AtomicUsize::new(0);
+static STOPS: AtomicUsize = AtomicUsize::const_new(0);
 
 /// Creates a synchronous managed bean and counts its shutdown callback.
 #[bean]
 fn synchronous() -> Result<Managed<u32>, io::Error> {
     Ok(Managed::synchronous(Arc::new(7), |_| {
-        STOPS.fetch_add(1, Ordering::SeqCst);
+        STOPS.seq_cst().fetch_add(1);
         Ok(())
     }))
 }
@@ -34,7 +33,7 @@ fn synchronous() -> Result<Managed<u32>, io::Error> {
 #[bean]
 async fn asynchronous() -> Result<Managed<String>, io::Error> {
     Ok(Managed::synchronous(Arc::new(String::from("async")), |_| {
-        STOPS.fetch_add(1, Ordering::SeqCst);
+        STOPS.seq_cst().fetch_add(1);
         Ok(())
     }))
 }
@@ -55,7 +54,7 @@ fn verify_managed_output_path() {
     assert_eq!(context.get::<String>().unwrap().as_str(), "async");
     let mut shutdown = application.begin_shutdown(ShutdownMode::Immediate);
     runtime.block_on(shutdown.wait()).unwrap();
-    assert_eq!(STOPS.load(Ordering::SeqCst), 2);
+    assert_eq!(STOPS.load_seq_cst(), 2);
 }
 
 /// Runs the managed output path used by this fixture.
