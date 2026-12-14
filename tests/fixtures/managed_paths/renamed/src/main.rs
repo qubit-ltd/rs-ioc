@@ -9,12 +9,12 @@ use std::io;
 use std::sync::Arc;
 use std::time::Duration;
 
-use qubit_atomic::atomic::primitive::AtomicUsize;
 use ioc::ContainerBuilder;
 use ioc::Managed;
 use ioc::ShutdownMode;
 use ioc::WaitPolicy;
 use ioc::bean;
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use tokio::runtime::Builder;
 use tokio::time::sleep;
 
@@ -32,10 +32,13 @@ fn synchronous() -> Result<Managed<u32>, io::Error> {
 /// Creates an asynchronous bean through the synchronous managed constructor.
 #[bean]
 async fn asynchronous() -> Result<Managed<String>, io::Error> {
-    Ok(Managed::synchronous(Arc::new(String::from("async")), |_| {
-        STOPS.seq_cst().fetch_add(1);
-        Ok(())
-    }))
+    Ok(Managed::synchronous(
+        Arc::new(String::from("async")),
+        |_| {
+            STOPS.seq_cst().fetch_add(1);
+            Ok(())
+        },
+    ))
 }
 
 /// Builds both managed beans, queries their values, and shuts them down.
