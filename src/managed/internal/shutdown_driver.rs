@@ -268,7 +268,8 @@ impl ShutdownDriver {
                 Poll::Pending => {}
             }
 
-            // Component completion wins when both futures are ready in this poll.
+            // Component completion wins when both futures are ready in this
+            // poll.
             let deadline = active
                 .deadline
                 .as_mut()
@@ -364,7 +365,8 @@ impl ShutdownDriver {
             return false;
         }
         let Some(wait) = self.entries[index].action.wait.take() else {
-            // A successful request with no wait promises synchronous termination.
+            // A successful request with no wait promises synchronous
+            // termination.
             self.complete_entry(index);
             return false;
         };

@@ -1255,7 +1255,8 @@ impl ContainerBuilder {
             .collect();
         for replacement in replacements {
             let occurrences = Self::anchor_occurrences(&active, &replacement.anchor);
-            // An inactive replacement does not affect bindings in active profiles.
+            // An inactive replacement does not affect bindings in active
+            // profiles.
             let Some(slot) = occurrences
                 .iter()
                 .position(|(index, _)| *index == replacement.definition_index)
