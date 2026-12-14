@@ -9,12 +9,11 @@
 
 use std::hint::black_box;
 use std::sync::Arc;
-use std::sync::atomic::AtomicU64;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::time::Duration;
 use std::time::Instant;
 
+use qubit_atomic::atomic::primitive::AtomicU64;
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use qubit_ioc::BindingOptions;
 use qubit_ioc::ContainerBuilder;
 use qubit_ioc::Dependency;
@@ -33,7 +32,7 @@ pub(super) fn check() {
             let context = application.context();
             let expected = (size as u64) * (size as u64 + 1) / 2;
             assert_eq!(*context.get::<u64>().expect("summary root"), expected);
-            assert_eq!(calls.load(Ordering::Relaxed), 1);
+            assert_eq!(calls.load_relaxed(), 1);
             println!("correctness requests size={size} order={} passed", order_name(reverse));
         }
     }
@@ -74,7 +73,7 @@ pub(super) fn run() {
                     .build()
                     .expect("lookup-loop sample build");
                 black_box(application.context().get::<u64>().expect("resolve sample root"));
-                let duration = Duration::from_nanos(elapsed.load(Ordering::Relaxed));
+                let duration = Duration::from_nanos(elapsed.load_relaxed());
                 assert!(!duration.is_zero(), "factory request loop must execute");
                 lookup.push(duration);
             }
@@ -134,10 +133,10 @@ fn setup_from_ids(
                 .map(|id| u64::from(*context.get_by_id::<u32>(id).expect("declared independent request")))
                 .sum();
             if let (Some(elapsed), Some(started)) = (elapsed, started) {
-                elapsed.store(started.elapsed().as_nanos() as u64, Ordering::Relaxed);
+                elapsed.store_relaxed(started.elapsed().as_nanos() as u64);
             }
             if let Some(calls) = calls {
-                calls.fetch_add(1, Ordering::Relaxed);
+                calls.relaxed().fetch_add(1);
             }
             Ok(Arc::new(sum))
         })

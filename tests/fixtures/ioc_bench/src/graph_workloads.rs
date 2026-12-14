@@ -9,10 +9,9 @@
 
 use std::hint::black_box;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::time::Instant;
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use qubit_ioc::BindingId;
 use qubit_ioc::BindingKey;
 use qubit_ioc::BindingOptions;
@@ -51,7 +50,7 @@ impl Value for u32 {
 /// Increments an optional untimed correctness counter; timed runs pass `None`.
 fn constructed(counter: &Option<Arc<AtomicUsize>>) {
     if let Some(counter) = counter {
-        counter.fetch_add(1, Ordering::Relaxed);
+        counter.relaxed().fetch_add(1);
     }
 }
 
@@ -227,7 +226,7 @@ pub(super) fn check() {
                     }
                     other => panic!("unexpected missing-tail cause: {other:?}"),
                 }
-                assert_eq!(counter.load(Ordering::Relaxed), 0);
+                assert_eq!(counter.load_relaxed(), 0);
             } else {
                 let application = result.expect("correct graph builds");
                 let context = application.context();
@@ -274,7 +273,7 @@ pub(super) fn check() {
                     }
                     _ => unreachable!("successful workload"),
                 };
-                assert_eq!(counter.load(Ordering::Relaxed), expected_count);
+                assert_eq!(counter.load_relaxed(), expected_count);
             }
             println!("correctness graph={workload} n={n} passed");
         }
@@ -284,7 +283,7 @@ pub(super) fn check() {
         let application = unreachable_collections(consumers, candidates, None, false, Some(Arc::clone(&counter)))
             .build()
             .expect("fixed root chain builds without unreachable consumers");
-        assert_eq!(counter.load(Ordering::Relaxed), 8);
+        assert_eq!(counter.load_relaxed(), 8);
         let context = application.context();
         assert_eq!(*context.get_by_id::<u32>("node.n0").expect("root chain"), 8);
         assert_eq!(context.get_all::<Candidate>().len(), 0);
@@ -307,7 +306,7 @@ pub(super) fn check() {
                 .0,
             sum
         );
-        assert_eq!(counter.load(Ordering::Relaxed), 8 + candidates + 1);
+        assert_eq!(counter.load_relaxed(), 8 + candidates + 1);
 
         let counter = Arc::new(AtomicUsize::new(0));
         let result = unreachable_collections(consumers, candidates, None, true, Some(Arc::clone(&counter))).build_all();
@@ -316,7 +315,7 @@ pub(super) fn check() {
             Err(failure) => failure,
         };
         assert!(matches!(failure.cause(), BuildError::MissingDependency { .. }));
-        assert_eq!(counter.load(Ordering::Relaxed), 0);
+        assert_eq!(counter.load_relaxed(), 0);
         println!("correctness graph=unreachable_collections consumers={consumers} candidates={candidates} passed");
     }
 }

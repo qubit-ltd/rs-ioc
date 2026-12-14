@@ -7,5 +7,6 @@ publish = false
 [workspace]
 
 [dependencies]
+qubit-atomic = { version = "^0.19", path = "../../../../../rs-atomic" }
 qubit-ioc = { package = "qubit-ioc", version = "^0.4" }
 tokio = { version = "1.53", features = ["rt", "time"] }
