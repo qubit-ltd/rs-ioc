@@ -8,15 +8,13 @@
 
 mod support;
 
+use qubit_atomic::atomic::primitive::{AtomicBool, AtomicUsize};
 use std::any::Any;
 use std::future::Future;
 use std::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::task::Context;
 use std::task::Poll;
 use std::time::Duration;
@@ -48,7 +46,7 @@ impl Future for DropPanicFuture {
 
 impl Drop for DropPanicFuture {
     fn drop(&mut self) {
-        if !self.panicked.swap(true, Ordering::SeqCst) {
+        if !self.panicked.seq_cst().swap(true) {
             panic!("{DROP_PANIC}");
         }
     }
@@ -68,7 +66,7 @@ fn application(
             Ok(Managed::asynchronous(
                 Arc::new(1),
                 move |_| {
-                    aborts.fetch_add(1, Ordering::SeqCst);
+                    aborts.seq_cst().fetch_add(1);
                     Ok(())
                 },
                 move |_| {
@@ -101,8 +99,8 @@ fn test_ready_completion_finalizes_before_future_drop_panic_propagates() {
     let result = catch_unwind(AssertUnwindSafe(|| ready(shutdown.wait())));
     let payload = result.expect_err("future destructor panic propagates");
     assert_eq!(panic_text(payload.as_ref()), Some(DROP_PANIC));
-    assert!(dropped.load(Ordering::SeqCst));
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
+    assert!(dropped.load_seq_cst());
+    assert_eq!(aborts.load_seq_cst(), 1);
     let report = shutdown.abandon();
     assert!(
         report.is_success(),
@@ -124,8 +122,8 @@ fn test_termination_deadline_drop_panic_preserves_pending_component() {
     let result = catch_unwind(AssertUnwindSafe(|| poll_once(shutdown.wait())));
     let payload = result.expect_err("dropping timed-out future propagates panic");
     assert_eq!(panic_text(payload.as_ref()), Some(DROP_PANIC));
-    assert!(dropped.load(Ordering::SeqCst));
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
+    assert!(dropped.load_seq_cst());
+    assert_eq!(aborts.load_seq_cst(), 1);
     assert_eq!(
         shutdown.pending().len(),
         1,
@@ -133,7 +131,7 @@ fn test_termination_deadline_drop_panic_preserves_pending_component() {
     );
     let report = shutdown.abandon();
     assert_eq!(report.incomplete().len(), 1);
-    assert_eq!(aborts.load(Ordering::SeqCst), 1, "abandon does not repeat abort");
+    assert_eq!(aborts.load_seq_cst(), 1, "abandon does not repeat abort");
 }
 
 #[test]
@@ -148,6 +146,6 @@ fn test_abandon_after_cancelled_wait_propagates_future_drop_panic() {
     let result = catch_unwind(AssertUnwindSafe(|| shutdown.abandon()));
     let payload = result.expect_err("abandon drops retained future and propagates panic");
     assert_eq!(panic_text(payload.as_ref()), Some(DROP_PANIC));
-    assert!(dropped.load(Ordering::SeqCst));
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
+    assert!(dropped.load_seq_cst());
+    assert_eq!(aborts.load_seq_cst(), 1);
 }

@@ -7,11 +7,10 @@
 // =============================================================================
 //! Cooperative scheduling of immediately completed asynchronous builds.
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::future::Future;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::task::Context;
 use std::task::Poll;
 use std::task::Wake;
@@ -41,11 +40,11 @@ struct CountWake(AtomicUsize);
 
 impl Wake for CountWake {
     fn wake(self: Arc<Self>) {
-        self.0.fetch_add(1, Ordering::SeqCst);
+        self.0.seq_cst().fetch_add(1);
     }
 
     fn wake_by_ref(self: &Arc<Self>) {
-        self.0.fetch_add(1, Ordering::SeqCst);
+        self.0.seq_cst().fetch_add(1);
     }
 }
 
@@ -69,7 +68,7 @@ fn immediate_builder(count: usize, calls: Arc<AtomicUsize>) -> ContainerBuilder 
                 },
                 move |_| {
                     Box::pin(async move {
-                        calls.fetch_add(1, Ordering::SeqCst);
+                        calls.seq_cst().fetch_add(1);
                         Ok(Arc::new(index))
                     })
                 },
@@ -111,7 +110,7 @@ fn test_immediately_ready_build_yields_after_one_batch_and_preserves_order() {
 
     assert!(build.as_mut().poll(&mut context).is_pending());
     assert!(executed.lock().expect("execution log").len() < BINDING_COUNT);
-    assert!(wake_counter.0.load(Ordering::SeqCst) > 0);
+    assert!(wake_counter.0.load_seq_cst() > 0);
 
     let mut result = None;
     for _ in 0..8 {
@@ -143,22 +142,22 @@ fn test_build_yields_to_a_competing_future_before_all_bindings_complete() {
     let observed_polls = Arc::clone(&competitor_polls);
     let mut build = Box::pin(builder.build_all_async());
     let mut competitor = Box::pin(std::future::poll_fn(move |_| {
-        let polls = observed_polls.fetch_add(1, Ordering::SeqCst) + 1;
+        let polls = observed_polls.seq_cst().fetch_add(1) + 1;
         if polls == 1 { Poll::Pending } else { Poll::Ready(()) }
     }));
     let waker = Waker::noop();
     let mut context = Context::from_waker(waker);
 
     assert!(build.as_mut().poll(&mut context).is_pending());
-    assert_eq!(build_calls.load(Ordering::SeqCst), 64);
+    assert_eq!(build_calls.load_seq_cst(), 64);
     assert!(competitor.as_mut().poll(&mut context).is_pending());
-    assert!(build_calls.load(Ordering::SeqCst) < BINDING_COUNT);
+    assert!(build_calls.load_seq_cst() < BINDING_COUNT);
 
     assert!(build.as_mut().poll(&mut context).is_pending());
-    assert_eq!(build_calls.load(Ordering::SeqCst), 128);
+    assert_eq!(build_calls.load_seq_cst(), 128);
     assert!(competitor.as_mut().poll(&mut context).is_ready());
-    assert_eq!(competitor_polls.load(Ordering::SeqCst), 2);
-    assert!(build_calls.load(Ordering::SeqCst) < BINDING_COUNT);
+    assert_eq!(competitor_polls.load_seq_cst(), 2);
+    assert!(build_calls.load_seq_cst() < BINDING_COUNT);
 
     let mut result = None;
     for _ in 0..8 {
@@ -170,7 +169,7 @@ fn test_build_yields_to_a_competing_future_before_all_bindings_complete() {
     let application = result
         .expect("bounded polling completes the build")
         .expect("build succeeds");
-    assert_eq!(build_calls.load(Ordering::SeqCst), BINDING_COUNT);
+    assert_eq!(build_calls.load_seq_cst(), BINDING_COUNT);
     drop(application);
 }
 
@@ -187,13 +186,13 @@ fn test_empty_and_batch_boundary_builds_only_yield_when_more_work_remains() {
 
         if count <= 64 {
             assert!(poll.is_ready(), "{count} bindings should complete in one poll");
-            assert_eq!(wake_counter.0.load(Ordering::SeqCst), 0);
+            assert_eq!(wake_counter.0.load_seq_cst(), 0);
         } else {
             assert!(poll.is_pending(), "65 bindings should yield after the first batch");
-            assert_eq!(wake_counter.0.load(Ordering::SeqCst), 1);
+            assert_eq!(wake_counter.0.load_seq_cst(), 1);
             assert!(build.as_mut().poll(&mut context).is_ready());
         }
-        assert_eq!(calls.load(Ordering::SeqCst), count);
+        assert_eq!(calls.load_seq_cst(), count);
     }
 }
 
@@ -220,7 +219,7 @@ fn test_factory_failure_after_a_yield_stops_the_remaining_order() {
         Poll::Ready(Err(failure)) => failure,
         _ => panic!("expected factory failure"),
     };
-    assert_eq!(calls.load(Ordering::SeqCst), 64);
+    assert_eq!(calls.load_seq_cst(), 64);
     assert!(failure.to_string().contains("expected failure"));
 }
 
@@ -234,11 +233,11 @@ fn test_sync_async_and_alias_bindings_construct_once_and_remain_queryable() {
     let alias_count = Arc::clone(&alias_calls);
     let definition = Definition::<Concrete>::builder()
         .factory(move |_| {
-            concrete_count.fetch_add(1, Ordering::SeqCst);
+            concrete_count.seq_cst().fetch_add(1);
             Ok(Arc::new(Concrete))
         })
         .bind::<dyn Projected, _>(BindingOptions::default(), move |value| {
-            alias_count.fetch_add(1, Ordering::SeqCst);
+            alias_count.seq_cst().fetch_add(1);
             value
         })
         .build()
@@ -251,7 +250,7 @@ fn test_sync_async_and_alias_bindings_construct_once_and_remain_queryable() {
     let sync_count = Arc::clone(&sync_calls);
     builder
         .register_factory::<String, _>(&[], move |_| {
-            sync_count.fetch_add(1, Ordering::SeqCst);
+            sync_count.seq_cst().fetch_add(1);
             Ok(Arc::new("sync".to_owned()))
         })
         .expect("register sync factory");
@@ -259,7 +258,7 @@ fn test_sync_async_and_alias_bindings_construct_once_and_remain_queryable() {
     builder
         .register_async_factory::<u8, _>(&[], move |_| {
             Box::pin(async move {
-                async_count.fetch_add(1, Ordering::SeqCst);
+                async_count.seq_cst().fetch_add(1);
                 Ok(Arc::new(8))
             })
         })
@@ -270,10 +269,10 @@ fn test_sync_async_and_alias_bindings_construct_once_and_remain_queryable() {
     assert_eq!(context.get::<String>().expect("sync value").as_str(), "sync");
     assert_eq!(*context.get::<u8>().expect("async value"), 8);
     assert_eq!(context.get::<dyn Projected>().expect("alias").value(), 17);
-    assert_eq!(concrete_calls.load(Ordering::SeqCst), 1);
-    assert_eq!(alias_calls.load(Ordering::SeqCst), 1);
-    assert_eq!(sync_calls.load(Ordering::SeqCst), 1);
-    assert_eq!(async_calls.load(Ordering::SeqCst), 1);
+    assert_eq!(concrete_calls.load_seq_cst(), 1);
+    assert_eq!(alias_calls.load_seq_cst(), 1);
+    assert_eq!(sync_calls.load_seq_cst(), 1);
+    assert_eq!(async_calls.load_seq_cst(), 1);
 }
 
 #[test]
@@ -291,7 +290,7 @@ fn test_cancelled_build_session_aborts_completed_batch_once_and_cleanup_is_obser
                 },
                 move |_| {
                     Ok(Managed::synchronous(Arc::new(index), move |_| {
-                        aborts.fetch_add(1, Ordering::SeqCst);
+                        aborts.seq_cst().fetch_add(1);
                         Ok(())
                     }))
                 },
@@ -305,10 +304,10 @@ fn test_cancelled_build_session_aborts_completed_batch_once_and_cleanup_is_obser
     let mut run = Box::pin(session.run());
 
     assert!(run.as_mut().poll(&mut context).is_pending());
-    assert_eq!(aborts.load(Ordering::SeqCst), 0);
-    assert!(wake_counter.0.load(Ordering::SeqCst) > 0);
+    assert_eq!(aborts.load_seq_cst(), 0);
+    assert!(wake_counter.0.load_seq_cst() > 0);
     drop(run);
-    assert_eq!(aborts.load(Ordering::SeqCst), 64);
+    assert_eq!(aborts.load_seq_cst(), 64);
     assert!(matches!(ready(session.run()), Err(BuildSessionError::Cancelled)));
     assert!(
         ready(session.wait_cancelled_cleanup())
@@ -320,7 +319,7 @@ fn test_cancelled_build_session_aborts_completed_batch_once_and_cleanup_is_obser
             .expect("same cleanup report")
             .is_success()
     );
-    assert_eq!(aborts.load(Ordering::SeqCst), 64);
+    assert_eq!(aborts.load_seq_cst(), 64);
 }
 
 #[test]
@@ -338,7 +337,7 @@ fn test_cancelled_ordinary_async_build_aborts_completed_batch() {
                 },
                 move |_| {
                     Ok(Managed::synchronous(Arc::new(index), move |_| {
-                        aborts.fetch_add(1, Ordering::SeqCst);
+                        aborts.seq_cst().fetch_add(1);
                         Ok(())
                     }))
                 },
@@ -348,7 +347,7 @@ fn test_cancelled_ordinary_async_build_aborts_completed_batch() {
     let mut build = Box::pin(builder.build_all_async());
     let mut context = Context::from_waker(Waker::noop());
     assert!(build.as_mut().poll(&mut context).is_pending());
-    assert_eq!(aborts.load(Ordering::SeqCst), 0);
+    assert_eq!(aborts.load_seq_cst(), 0);
     drop(build);
-    assert_eq!(aborts.load(Ordering::SeqCst), 64);
+    assert_eq!(aborts.load_seq_cst(), 64);
 }

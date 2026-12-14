@@ -7,10 +7,9 @@
 // =============================================================================
 #![cfg(feature = "config")]
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::error::Error;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 
 use qubit_config::Config;
 use qubit_config::ConfigError;
@@ -222,7 +221,7 @@ fn test_missing_config_is_reported_before_factory_runs() {
     let mut builder = ContainerBuilder::new();
     builder
         .register_factory::<u16, _>(&[Dependency::of::<Config>()], move |context| {
-            factory_runs.fetch_add(1, Ordering::SeqCst);
+            factory_runs.seq_cst().fetch_add(1);
             let config = context.get::<Config>().expect("declared config dependency");
             get_value::<u16>(&config, "service.port").map(Arc::new)
         })
@@ -240,5 +239,5 @@ fn test_missing_config_is_reported_before_factory_runs() {
         ),
         "config dependency should fail graph validation before factories run"
     );
-    assert_eq!(runs.load(Ordering::SeqCst), 0);
+    assert_eq!(runs.load_seq_cst(), 0);
 }

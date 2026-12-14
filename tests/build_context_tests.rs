@@ -5,9 +5,8 @@
 //
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 
 use qubit_ioc::BindingOptions;
 use qubit_ioc::BuildAccessError;
@@ -19,7 +18,7 @@ struct DropProbe(Arc<AtomicUsize>);
 
 impl Drop for DropProbe {
     fn drop(&mut self) {
-        self.0.fetch_add(1, Ordering::SeqCst);
+        self.0.seq_cst().fetch_add(1);
     }
 }
 
@@ -301,7 +300,7 @@ fn test_retained_build_context_does_not_keep_its_container_alive() {
     let application = builder.build_all().expect("build retained context");
     drop(application);
 
-    assert_eq!(drops.load(Ordering::SeqCst), 1);
+    assert_eq!(drops.load_seq_cst(), 1);
 }
 
 #[test]
@@ -332,8 +331,8 @@ fn test_retained_build_context_keeps_only_declared_dependencies_alive() {
         .expect("resolve retained context");
     drop(application);
 
-    assert_eq!(unused_drops.load(Ordering::SeqCst), 1);
-    assert_eq!(used_drops.load(Ordering::SeqCst), 0);
+    assert_eq!(unused_drops.load_seq_cst(), 1);
+    assert_eq!(used_drops.load_seq_cst(), 0);
     drop(retained);
-    assert_eq!(used_drops.load(Ordering::SeqCst), 1);
+    assert_eq!(used_drops.load_seq_cst(), 1);
 }

@@ -6,13 +6,11 @@
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
 
+use qubit_atomic::atomic::primitive::{AtomicBool, AtomicUsize};
 use std::future::Future;
 use std::pin::pin;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicBool;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::task::Context;
 use std::task::Poll;
 use std::task::Waker;
@@ -48,12 +46,12 @@ fn chain(check_dependencies: bool) -> (Application, Log, Arc<AtomicUsize>) {
             Ok(Managed::asynchronous_with_graceful(
                 Arc::new(A(AtomicBool::new(true))),
                 move |value| {
-                    value.0.store(false, Ordering::SeqCst);
+                    value.0.store_seq_cst(false);
                     abort.lock().expect("log lock").push("abort A".into());
                     Ok(())
                 },
                 move |value| {
-                    value.0.store(false, Ordering::SeqCst);
+                    value.0.store_seq_cst(false);
                     grace.lock().expect("log lock").push("grace A".into());
                     Ok(())
                 },
@@ -75,12 +73,12 @@ fn chain(check_dependencies: bool) -> (Application, Log, Arc<AtomicUsize>) {
             Ok(Managed::asynchronous_with_graceful(
                 Arc::new(B(AtomicBool::new(true))),
                 move |value| {
-                    value.0.store(false, Ordering::SeqCst);
+                    value.0.store_seq_cst(false);
                     abort.lock().expect("log lock").push("abort B".into());
                     Ok(())
                 },
                 move |value| {
-                    value.0.store(false, Ordering::SeqCst);
+                    value.0.store_seq_cst(false);
                     grace.lock().expect("log lock").push("grace B".into());
                     Ok(())
                 },
@@ -98,7 +96,7 @@ fn chain(check_dependencies: bool) -> (Application, Log, Arc<AtomicUsize>) {
     let definition = Definition::<C>::builder()
         .dependencies(&[Dependency::of::<A>(), Dependency::of::<B>()])
         .managed_factory(move |context| {
-            calls.fetch_add(1, Ordering::SeqCst);
+            calls.seq_cst().fetch_add(1);
             let a = context.get::<A>().expect("A dependency");
             let b = context.get::<B>().expect("B dependency");
             let abort = Arc::clone(&events);
@@ -116,8 +114,8 @@ fn chain(check_dependencies: bool) -> (Application, Log, Arc<AtomicUsize>) {
                 move |_| {
                     Box::pin(async move {
                         if check_dependencies {
-                            assert!(a.0.load(Ordering::SeqCst), "A must run until C completes");
-                            assert!(b.0.load(Ordering::SeqCst), "B must run until C completes");
+                            assert!(a.0.load_seq_cst(), "A must run until C completes");
+                            assert!(b.0.load_seq_cst(), "B must run until C completes");
                         }
                         events.lock().expect("log lock").push("wait C".into());
                         Ok(())
@@ -149,7 +147,7 @@ fn test_graceful_wait_preserves_running_dependencies_and_alias_identity() {
         *log.lock().expect("log lock"),
         ["grace C", "wait C", "grace B", "wait B", "grace A", "wait A"]
     );
-    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert_eq!(calls.load_seq_cst(), 1);
 }
 
 #[test]

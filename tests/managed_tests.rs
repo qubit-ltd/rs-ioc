@@ -5,13 +5,12 @@
 //
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::future::Future;
 use std::io;
 use std::pin::pin;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::task::Context;
 use std::task::Poll;
 use std::task::Waker;
@@ -172,10 +171,10 @@ fn test_cancelled_wait_resumes_then_reports_poll_panic() {
                 Arc::new(ComponentB),
                 |_| Ok(()),
                 move |_| -> CleanupFuture {
-                    captured_starts.fetch_add(1, Ordering::SeqCst);
+                    captured_starts.seq_cst().fetch_add(1);
                     let captured_polls = Arc::clone(&captured_polls);
                     Box::pin(std::future::poll_fn(move |_| {
-                        if captured_polls.fetch_add(1, Ordering::SeqCst) == 0 {
+                        if captured_polls.seq_cst().fetch_add(1) == 0 {
                             Poll::Pending
                         } else {
                             panic!("resumed wait future")
@@ -202,6 +201,6 @@ fn test_cancelled_wait_resumes_then_reports_poll_panic() {
     assert_eq!(error.report().failures().len(), 1);
     assert_eq!(error.report().failures()[0].phase, ShutdownPhase::Wait);
     assert!(error.report().failures()[0].to_string().contains("resumed wait future"));
-    assert_eq!(starts.load(Ordering::SeqCst), 1);
+    assert_eq!(starts.load_seq_cst(), 1);
     assert_eq!(*events.lock().expect("event mutex is available"), ["wait A"]);
 }

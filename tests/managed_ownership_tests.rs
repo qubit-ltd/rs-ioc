@@ -7,13 +7,12 @@
 // =============================================================================
 //! Ownership guarantees for managed values, applications, and shutdown handles.
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::cell::Cell;
 use std::future::Future;
 use std::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::task::Context;
 use std::task::Poll;
 use std::task::Waker;
@@ -44,11 +43,11 @@ fn counted_builder(aborts: Arc<AtomicUsize>, waits: Arc<AtomicUsize>) -> Contain
             Ok(Managed::asynchronous(
                 Arc::new(()),
                 move |_| {
-                    aborts.fetch_add(1, Ordering::SeqCst);
+                    aborts.seq_cst().fetch_add(1);
                     Ok(())
                 },
                 move |_| {
-                    waits.fetch_add(1, Ordering::SeqCst);
+                    waits.seq_cst().fetch_add(1);
                     Box::pin(async { Ok(()) })
                 },
             ))
@@ -67,19 +66,19 @@ fn test_untransferred_managed_drop_aborts_once_without_waiting() {
         Arc::new("worker"),
         move |value| {
             assert_eq!(*value, "worker");
-            abort_count.fetch_add(1, Ordering::SeqCst);
+            abort_count.seq_cst().fetch_add(1);
             Ok(())
         },
         move |_| {
-            wait_count.fetch_add(1, Ordering::SeqCst);
+            wait_count.seq_cst().fetch_add(1);
             Box::pin(async { Ok(()) })
         },
     );
 
     drop(managed);
 
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(waits.load(Ordering::SeqCst), 0);
+    assert_eq!(aborts.load_seq_cst(), 1);
+    assert_eq!(waits.load_seq_cst(), 0);
 }
 
 #[test]
@@ -87,14 +86,14 @@ fn test_untransferred_managed_drop_contains_abort_panic() {
     let aborts = Arc::new(AtomicUsize::new(0));
     let abort_count = Arc::clone(&aborts);
     let managed = Managed::synchronous(Arc::new(()), move |_| {
-        abort_count.fetch_add(1, Ordering::SeqCst);
+        abort_count.seq_cst().fetch_add(1);
         panic!("abort failed");
     });
 
     let result = catch_unwind(AssertUnwindSafe(|| drop(managed)));
 
     assert!(result.is_ok(), "managed drop must contain abort panic");
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
+    assert_eq!(aborts.load_seq_cst(), 1);
 }
 
 #[test]
@@ -106,19 +105,19 @@ fn test_untransferred_managed_drop_uses_abort_instead_of_graceful_request() {
     let managed = Managed::synchronous_with_graceful(
         Arc::new(()),
         move |_| {
-            abort_count.fetch_add(1, Ordering::SeqCst);
+            abort_count.seq_cst().fetch_add(1);
             Ok(())
         },
         move |_| {
-            graceful_count.fetch_add(1, Ordering::SeqCst);
+            graceful_count.seq_cst().fetch_add(1);
             Ok(())
         },
     );
 
     drop(managed);
 
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(graceful_requests.load(Ordering::SeqCst), 0);
+    assert_eq!(aborts.load_seq_cst(), 1);
+    assert_eq!(graceful_requests.load_seq_cst(), 0);
 }
 
 #[test]
@@ -129,15 +128,15 @@ fn test_transfer_preserves_actions_until_application_drop() {
         .build_all()
         .expect("construct application");
     let context = application.context().clone();
-    assert_eq!(aborts.load(Ordering::SeqCst), 0);
+    assert_eq!(aborts.load_seq_cst(), 0);
     drop(context.clone());
-    assert_eq!(aborts.load(Ordering::SeqCst), 0);
+    assert_eq!(aborts.load_seq_cst(), 0);
 
     drop(application);
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(waits.load(Ordering::SeqCst), 0);
+    assert_eq!(aborts.load_seq_cst(), 1);
+    assert_eq!(waits.load_seq_cst(), 0);
     drop(context);
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
+    assert_eq!(aborts.load_seq_cst(), 1);
 }
 
 #[test]
@@ -152,8 +151,8 @@ fn test_shutdown_handle_drop_aborts_without_creating_wait() {
 
         drop(handle);
 
-        assert_eq!(aborts.load(Ordering::SeqCst), 1);
-        assert_eq!(waits.load(Ordering::SeqCst), 0);
+        assert_eq!(aborts.load_seq_cst(), 1);
+        assert_eq!(waits.load_seq_cst(), 0);
     }
 }
 
@@ -171,15 +170,15 @@ fn test_successful_graceful_shutdown_discards_unused_abort() {
             Ok(Managed::asynchronous_with_graceful(
                 Arc::new(()),
                 move |_| {
-                    abort_count.fetch_add(1, Ordering::SeqCst);
+                    abort_count.seq_cst().fetch_add(1);
                     Ok(())
                 },
                 move |_| {
-                    request_count.fetch_add(1, Ordering::SeqCst);
+                    request_count.seq_cst().fetch_add(1);
                     Ok(())
                 },
                 move |_| {
-                    wait_count.fetch_add(1, Ordering::SeqCst);
+                    wait_count.seq_cst().fetch_add(1);
                     Box::pin(async { Ok(()) })
                 },
             ))
@@ -197,9 +196,9 @@ fn test_successful_graceful_shutdown_discards_unused_abort() {
     handle.abort();
     drop(handle);
 
-    assert_eq!(requests.load(Ordering::SeqCst), 1);
-    assert_eq!(waits.load(Ordering::SeqCst), 1);
-    assert_eq!(aborts.load(Ordering::SeqCst), 0);
+    assert_eq!(requests.load_seq_cst(), 1);
+    assert_eq!(waits.load_seq_cst(), 1);
+    assert_eq!(aborts.load_seq_cst(), 0);
 }
 
 #[test]
@@ -213,15 +212,15 @@ fn test_repeated_abort_wait_and_drop_never_repeat_callbacks() {
 
     handle.abort();
     handle.abort();
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(waits.load(Ordering::SeqCst), 0);
+    assert_eq!(aborts.load_seq_cst(), 1);
+    assert_eq!(waits.load_seq_cst(), 0);
     assert!(run_ready(handle.wait()).expect("wait succeeds").is_success());
     assert!(run_ready(handle.wait()).expect("repeated wait succeeds").is_success());
     handle.abort();
     drop(handle);
 
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(waits.load(Ordering::SeqCst), 1);
+    assert_eq!(aborts.load_seq_cst(), 1);
+    assert_eq!(waits.load_seq_cst(), 1);
 }
 
 #[test]
@@ -237,7 +236,7 @@ fn test_send_only_callbacks_allow_sending_application_and_handle() {
                 Arc::new(()),
                 move |_| {
                     local.set(local.get() + 1);
-                    recorded.fetch_add(local.get(), Ordering::SeqCst);
+                    recorded.seq_cst().fetch_add(local.get());
                     Ok(())
                 },
                 move |_| {
@@ -260,7 +259,7 @@ fn test_send_only_callbacks_allow_sending_application_and_handle() {
     .expect("shutdown owner can move between threads");
 
     assert!(report.is_success());
-    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert_eq!(calls.load_seq_cst(), 1);
 }
 
 #[test]
@@ -287,8 +286,8 @@ fn test_factory_panic_aborts_completed_components_without_creating_wait() {
     let outcome = catch_unwind(AssertUnwindSafe(|| builder.build_all().is_ok()));
 
     assert!(outcome.is_err(), "factory panic propagates after cleanup");
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(waits.load(Ordering::SeqCst), 0);
+    assert_eq!(aborts.load_seq_cst(), 1);
+    assert_eq!(waits.load_seq_cst(), 0);
 }
 
 #[test]
@@ -306,10 +305,10 @@ fn test_cancelled_async_build_aborts_completed_components_without_creating_wait(
             .poll(&mut Context::from_waker(Waker::noop()))
             .is_pending()
     );
-    assert_eq!(aborts.load(Ordering::SeqCst), 0);
+    assert_eq!(aborts.load_seq_cst(), 0);
 
     drop(build);
 
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(waits.load(Ordering::SeqCst), 0);
+    assert_eq!(aborts.load_seq_cst(), 1);
+    assert_eq!(waits.load_seq_cst(), 0);
 }

@@ -7,10 +7,9 @@
 // =============================================================================
 #![cfg(all(feature = "macros", feature = "config"))]
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::error::Error;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 
 use qubit_config::Config;
 use qubit_config::ConfigError;
@@ -138,14 +137,14 @@ fn test_configuration_properties_rejects_unknown_field_with_config_source() {
 
 #[test]
 fn test_configuration_properties_missing_config_prevents_all_factories() {
-    static RUNS: AtomicUsize = AtomicUsize::new(0);
-    RUNS.store(0, Ordering::SeqCst);
+    static RUNS: AtomicUsize = AtomicUsize::const_new(0);
+    RUNS.store_seq_cst(0);
     let mut builder = ContainerBuilder::new()
         .active_profiles(&["config_macro"])
         .expect("activate macro profile");
     builder
         .register_factory::<u32, _>(&[], |_| {
-            RUNS.fetch_add(1, Ordering::SeqCst);
+            RUNS.seq_cst().fetch_add(1);
             Ok(Arc::new(1))
         })
         .expect("register independent factory");
@@ -159,7 +158,7 @@ fn test_configuration_properties_missing_config_prevents_all_factories() {
         BuildError::MissingDependency { dependency, .. }
             if dependency == &Dependency::of::<Config>()
     ));
-    assert_eq!(RUNS.load(Ordering::SeqCst), 0);
+    assert_eq!(RUNS.load_seq_cst(), 0);
 }
 
 #[test]

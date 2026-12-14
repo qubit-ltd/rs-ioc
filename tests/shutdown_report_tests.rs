@@ -8,12 +8,11 @@
 
 mod support;
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::error::Error;
 use std::future::poll_fn;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use qubit_ioc::Application;
@@ -43,11 +42,11 @@ fn with_dependency(service: Managed<u64>, policy: WaitPolicy) -> (Application, A
             Ok(Managed::synchronous_with_graceful(
                 Arc::new(1),
                 move |_| {
-                    aborted.fetch_add(1, Ordering::SeqCst);
+                    aborted.seq_cst().fetch_add(1);
                     Ok(())
                 },
                 move |_| {
-                    stopped.fetch_add(1, Ordering::SeqCst);
+                    stopped.seq_cst().fetch_add(1);
                     Ok(())
                 },
             ))
@@ -71,7 +70,7 @@ fn test_original_cleanup_source_survives_report_clones_and_repeated_wait() {
     let mut handle = application.begin_shutdown(ShutdownMode::Immediate);
     let first = ready(handle.wait()).expect_err("abort error report");
     let second = ready(handle.wait()).expect_err("same error report");
-    assert_eq!(tail.load(Ordering::SeqCst), 1);
+    assert_eq!(tail.load_seq_cst(), 1);
     assert_eq!(context.state(), ApplicationState::Closed);
     assert!(first.report().is_complete());
     assert!(!first.report().is_success());
@@ -117,7 +116,7 @@ fn test_pending_excludes_completed_entries_and_abort_skips_them() {
             Ok(Managed::asynchronous_with_graceful(
                 Arc::new(2),
                 move |_| {
-                    observed.fetch_add(1, Ordering::SeqCst);
+                    observed.seq_cst().fetch_add(1);
                     Ok(())
                 },
                 |_| Ok(()),
@@ -142,7 +141,7 @@ fn test_pending_excludes_completed_entries_and_abort_skips_them() {
     handle.abort();
     assert!(ready(handle.wait()).expect("cached completion").is_success());
     drop(handle);
-    assert_eq!(completed_aborts.load(Ordering::SeqCst), 0);
+    assert_eq!(completed_aborts.load_seq_cst(), 0);
 }
 
 #[test]
@@ -179,16 +178,16 @@ fn test_termination_timeout_records_incomplete_and_continues_dependencies() {
     let context = application.context().clone();
     let mut handle = application.begin_shutdown(ShutdownMode::Graceful);
     assert!(poll_once(handle.wait()).is_pending());
-    assert_eq!(tail.load(Ordering::SeqCst), 0);
+    assert_eq!(tail.load_seq_cst(), 0);
     timers.trigger(0);
     assert!(poll_once(handle.wait()).is_pending());
-    assert_eq!(tail.load(Ordering::SeqCst), 0);
+    assert_eq!(tail.load_seq_cst(), 0);
     timers.trigger(1);
     let error = ready(handle.wait()).expect_err("deadlines fail");
     assert_eq!(error.report().incomplete(), [BindingKey::of::<u64>(None)]);
     assert_eq!(error.report().failures()[1].phase, ShutdownPhase::TerminationWait);
     assert_eq!(timers.durations(), [Duration::from_secs(13), Duration::from_secs(7)]);
-    assert_eq!(tail.load(Ordering::SeqCst), 2);
+    assert_eq!(tail.load_seq_cst(), 2);
     assert_eq!(context.state(), ApplicationState::Incomplete);
     assert!(!error.report().is_complete());
 }
@@ -202,7 +201,7 @@ fn test_abandon_does_not_start_any_wait_and_records_pending_entries() {
         |_| Ok(()),
         |_| Ok(()),
         move |_| {
-            observed.fetch_add(1, Ordering::SeqCst);
+            observed.seq_cst().fetch_add(1);
             Box::pin(async { Ok(()) })
         },
     );
@@ -210,8 +209,8 @@ fn test_abandon_does_not_start_any_wait_and_records_pending_entries() {
     let context = application.context().clone();
     let report = application.begin_shutdown(ShutdownMode::Graceful).abandon();
     assert_eq!(report.incomplete(), [BindingKey::of::<u64>(None)]);
-    assert_eq!(starts.load(Ordering::SeqCst), 0);
-    assert_eq!(tail.load(Ordering::SeqCst), 1);
+    assert_eq!(starts.load_seq_cst(), 0);
+    assert_eq!(tail.load_seq_cst(), 1);
     assert_eq!(context.state(), ApplicationState::Incomplete);
 }
 
@@ -237,7 +236,7 @@ fn test_graceful_request_error_aborts_then_waits_with_termination_budget() {
     let managed = Managed::asynchronous_with_graceful(
         Arc::new(2_u64),
         move |_| {
-            observed.fetch_add(1, Ordering::SeqCst);
+            observed.seq_cst().fetch_add(1);
             Ok(())
         },
         |_| Err(CleanupError::new(std::io::Error::other("request rejected"))),
@@ -252,13 +251,13 @@ fn test_graceful_request_error_aborts_then_waits_with_termination_budget() {
     let mut handle = application.begin_shutdown(ShutdownMode::Graceful);
     assert!(poll_once(handle.wait()).is_pending());
     assert_eq!(timers.durations(), [Duration::from_secs(7)]);
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
+    assert_eq!(aborts.load_seq_cst(), 1);
     gate.trigger();
     let error = ready(handle.wait()).expect_err("request failure preserved");
     assert_eq!(error.report().failures()[0].phase, ShutdownPhase::RequestGraceful);
     assert!(error.report().is_complete());
     assert!(error.report().fallbacks().is_empty());
-    assert_eq!(tail.load(Ordering::SeqCst), 2);
+    assert_eq!(tail.load_seq_cst(), 2);
 }
 
 #[test]
@@ -337,7 +336,7 @@ fn test_graceful_request_panic_is_reported_and_abort_wait_continues() {
     let managed = Managed::asynchronous_with_graceful(
         Arc::new(2_u64),
         move |_| {
-            observed.fetch_add(1, Ordering::SeqCst);
+            observed.seq_cst().fetch_add(1);
             Ok(())
         },
         |_| panic!("graceful request panic"),
@@ -348,8 +347,8 @@ fn test_graceful_request_panic_is_reported_and_abort_wait_continues() {
     let error = ready(handle.wait()).expect_err("panic report");
     assert_eq!(error.report().failures()[0].phase, ShutdownPhase::RequestGraceful);
     assert!(error.report().is_complete());
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(tail.load(Ordering::SeqCst), 2);
+    assert_eq!(aborts.load_seq_cst(), 1);
+    assert_eq!(tail.load_seq_cst(), 2);
 }
 
 #[test]
@@ -361,7 +360,7 @@ fn test_abort_panic_does_not_prevent_other_abort_requests_or_waits() {
     );
     let (application, tail) = with_dependency(managed, WaitPolicy::unbounded());
     let mut handle = application.begin_shutdown(ShutdownMode::Immediate);
-    assert_eq!(tail.load(Ordering::SeqCst), 1);
+    assert_eq!(tail.load_seq_cst(), 1);
     let error = ready(handle.wait()).expect_err("panic report");
     assert_eq!(error.report().failures()[0].phase, ShutdownPhase::Abort);
     assert!(error.report().is_complete());
@@ -376,12 +375,12 @@ fn assert_wait_failure(creating: bool, panicking: bool) {
     let managed = Managed::asynchronous_with_graceful(
         Arc::new(2_u64),
         move |_| {
-            aborted.fetch_add(1, Ordering::SeqCst);
+            aborted.seq_cst().fetch_add(1);
             Ok(())
         },
         |_| Ok(()),
         move |_| {
-            observed.fetch_add(1, Ordering::SeqCst);
+            observed.seq_cst().fetch_add(1);
             assert!(!creating, "wait creation panic");
             Box::pin(async move {
                 assert!(!panicking, "wait poll panic");
@@ -394,10 +393,10 @@ fn assert_wait_failure(creating: bool, panicking: bool) {
     let error = ready(handle.wait()).expect_err("wait failure");
     assert_eq!(error.report().failures()[0].phase, ShutdownPhase::Wait);
     assert_eq!(error.report().incomplete(), [BindingKey::of::<u64>(None)]);
-    assert_eq!(tail.load(Ordering::SeqCst), 2);
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
+    assert_eq!(tail.load_seq_cst(), 2);
+    assert_eq!(aborts.load_seq_cst(), 1);
     assert!(ready(handle.wait()).is_err());
-    assert_eq!(starts.load(Ordering::SeqCst), 1);
+    assert_eq!(starts.load_seq_cst(), 1);
 }
 
 #[test]
@@ -427,7 +426,7 @@ fn assert_deadline_panic(creating: bool) {
     let managed = Managed::asynchronous_with_graceful(
         Arc::new(2_u64),
         move |_| {
-            observed.fetch_add(1, Ordering::SeqCst);
+            observed.seq_cst().fetch_add(1);
             Ok(())
         },
         |_| Ok(()),
@@ -443,8 +442,8 @@ fn assert_deadline_panic(creating: bool) {
     let error = ready(handle.wait()).expect_err("deadline panic");
     assert_eq!(error.report().failures()[0].phase, ShutdownPhase::Deadline);
     assert_eq!(error.report().incomplete(), [BindingKey::of::<u64>(None)]);
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(tail.load(Ordering::SeqCst), 2);
+    assert_eq!(aborts.load_seq_cst(), 1);
+    assert_eq!(tail.load_seq_cst(), 2);
 }
 
 #[test]

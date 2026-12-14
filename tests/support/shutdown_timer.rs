@@ -6,13 +6,12 @@
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
 
+use qubit_atomic::atomic::primitive::AtomicBool;
 use std::future::Future;
 use std::pin::Pin;
 use std::pin::pin;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicBool;
-use std::sync::atomic::Ordering;
 use std::task::Context;
 use std::task::Poll;
 use std::task::Waker;
@@ -35,7 +34,7 @@ struct GateState {
 impl Gate {
     /// Completes this gate and wakes its observer after releasing the lock.
     pub fn trigger(&self) {
-        self.state.fired.store(true, Ordering::SeqCst);
+        self.state.fired.store_seq_cst(true);
         let waker = self.state.waker.lock().expect("gate lock").take();
         if let Some(waker) = waker {
             waker.wake();
@@ -48,11 +47,11 @@ impl Future for Gate {
 
     /// Registers a waiter and checks again so a concurrent trigger is retained.
     fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<()> {
-        if self.state.fired.load(Ordering::SeqCst) {
+        if self.state.fired.load_seq_cst() {
             return Poll::Ready(());
         }
         *self.state.waker.lock().expect("gate lock") = Some(context.waker().clone());
-        if self.state.fired.load(Ordering::SeqCst) {
+        if self.state.fired.load_seq_cst() {
             Poll::Ready(())
         } else {
             Poll::Pending

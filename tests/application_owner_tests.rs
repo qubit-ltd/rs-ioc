@@ -6,9 +6,8 @@
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 
 use qubit_ioc::ApplicationState;
 use qubit_ioc::BuildError;
@@ -27,7 +26,7 @@ fn test_query_clone_does_not_prevent_owner_shutdown() {
     builder
         .register_managed_factory::<u32, _>(&[], move |_| {
             Ok(Managed::synchronous(Arc::new(7), move |_| {
-                observed.fetch_add(1, Ordering::SeqCst);
+                observed.seq_cst().fetch_add(1);
                 Ok(())
             }))
         })
@@ -36,7 +35,7 @@ fn test_query_clone_does_not_prevent_owner_shutdown() {
     let shared = application.context().clone();
     assert_eq!(shared.state(), ApplicationState::Running);
     let report = application.begin_shutdown(ShutdownMode::Immediate).abandon();
-    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert_eq!(calls.load_seq_cst(), 1);
     assert!(report.is_success());
     assert_eq!(shared.state(), ApplicationState::Closed);
     assert_eq!(*shared.get::<u32>().expect("closed context retains values"), 7);
@@ -49,19 +48,19 @@ fn test_missing_wait_policy_prevents_every_factory() {
     let mut builder = ContainerBuilder::new();
     builder
         .register_factory::<u8, _>(&[], move |_| {
-            observed.fetch_add(1, Ordering::SeqCst);
+            observed.seq_cst().fetch_add(1);
             Ok(Arc::new(1))
         })
         .expect("ordinary registration succeeds");
     let observed = Arc::clone(&calls);
     builder
         .register_managed_factory::<u32, _>(&[], move |_| {
-            observed.fetch_add(1, Ordering::SeqCst);
+            observed.seq_cst().fetch_add(1);
             Ok(Managed::synchronous(Arc::new(7), |_| Ok(())))
         })
         .expect("managed registration succeeds");
     assert!(matches!(builder.build_all(), Err(failure) if matches!(failure.cause(), BuildError::MissingWaitPolicy)));
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load_seq_cst(), 0);
 }
 
 #[test]
@@ -93,14 +92,14 @@ fn async_managed_builder(calls: &Arc<AtomicUsize>) -> ContainerBuilder {
     let observed = Arc::clone(calls);
     builder
         .register_factory::<u8, _>(&[], move |_| {
-            observed.fetch_add(1, Ordering::SeqCst);
+            observed.seq_cst().fetch_add(1);
             Ok(Arc::new(1))
         })
         .expect("ordinary dependency registration succeeds");
     let observed = Arc::clone(calls);
     builder
         .register_managed_async_factory::<u32, _>(&[Dependency::of::<u8>()], move |_| {
-            observed.fetch_add(1, Ordering::SeqCst);
+            observed.seq_cst().fetch_add(1);
             Box::pin(async { Ok(Managed::synchronous(Arc::new(7), |_| Ok(()))) })
         })
         .expect("async managed registration succeeds");
@@ -117,7 +116,7 @@ fn test_missing_policy_precedes_selected_managed_async_preflight() {
     assert!(
         matches!(async_managed_builder(&calls).build_all(), Err(failure) if matches!(failure.cause(), BuildError::MissingWaitPolicy))
     );
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load_seq_cst(), 0);
 }
 
 #[test]
@@ -126,7 +125,7 @@ fn test_async_root_build_missing_policy_prevents_every_factory() {
     let runtime = Builder::new_current_thread().build().expect("test runtime builds");
     let result = runtime.block_on(async_managed_builder(&calls).build_async());
     assert!(matches!(result, Err(failure) if matches!(failure.cause(), BuildError::MissingWaitPolicy)));
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load_seq_cst(), 0);
 }
 
 #[test]
@@ -135,5 +134,5 @@ fn test_async_all_build_missing_policy_prevents_every_factory() {
     let runtime = Builder::new_current_thread().build().expect("test runtime builds");
     let result = runtime.block_on(async_managed_builder(&calls).build_all_async());
     assert!(matches!(result, Err(failure) if matches!(failure.cause(), BuildError::MissingWaitPolicy)));
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load_seq_cst(), 0);
 }

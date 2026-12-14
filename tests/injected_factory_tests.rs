@@ -6,9 +6,8 @@
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 
 use qubit_ioc::BuildError;
 use qubit_ioc::ContainerBuilder;
@@ -103,7 +102,7 @@ fn test_injected_missing_dependency_fails_before_factory_runs() {
     let mut builder = ContainerBuilder::new();
     builder
         .register_injected_factory::<u64, (Arc<u32>,), _>(move |(value,)| {
-            observed_calls.fetch_add(1, Ordering::SeqCst);
+            observed_calls.seq_cst().fetch_add(1);
             Ok(Arc::new(u64::from(*value)))
         })
         .expect("registration does not require the dependency yet");
@@ -115,7 +114,7 @@ fn test_injected_missing_dependency_fails_before_factory_runs() {
     };
 
     assert!(matches!(failure.cause(), BuildError::MissingDependency { .. }));
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load_seq_cst(), 0);
 }
 
 #[test]
@@ -126,7 +125,7 @@ fn test_injected_managed_factory_participates_in_build_rollback() {
     builder
         .register_injected_managed_factory::<u32, (), _>(move |()| {
             Ok(Managed::synchronous(Arc::new(3_u32), move |_| {
-                observed_aborts.fetch_add(1, Ordering::SeqCst);
+                observed_aborts.seq_cst().fetch_add(1);
                 Ok(())
             }))
         })
@@ -144,5 +143,5 @@ fn test_injected_managed_factory_participates_in_build_rollback() {
     };
 
     assert!(matches!(failure.cause(), BuildError::FactoryFailed { .. }));
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
+    assert_eq!(aborts.load_seq_cst(), 1);
 }
