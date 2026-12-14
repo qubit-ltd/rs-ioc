@@ -8,9 +8,8 @@
 
 mod support;
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use qubit_ioc::Application;
@@ -42,12 +41,12 @@ fn waiting(policy: WaitPolicy) -> (Application, Gate, Arc<AtomicUsize>, Arc<Atom
             Ok(Managed::asynchronous_with_graceful(
                 Arc::new(1),
                 move |_| {
-                    observed.fetch_add(1, Ordering::SeqCst);
+                    observed.seq_cst().fetch_add(1);
                     Ok(())
                 },
                 |_| Ok(()),
                 move |_| {
-                    created.fetch_add(1, Ordering::SeqCst);
+                    created.seq_cst().fetch_add(1);
                     Box::pin(async move {
                         waiting.await;
                         Ok(())
@@ -71,12 +70,12 @@ fn test_missing_policy_is_rejected_before_any_selected_factory_runs() {
     let mut builder = ContainerBuilder::new();
     builder
         .register_managed_factory::<u32, _>(&[], move |_| {
-            observed.fetch_add(1, Ordering::SeqCst);
+            observed.seq_cst().fetch_add(1);
             Ok(Managed::synchronous(Arc::new(1), |_| Ok(())))
         })
         .expect("register managed service");
     assert!(matches!(builder.build_all(), Err(failure) if matches!(failure.cause(), BuildError::MissingWaitPolicy)));
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load_seq_cst(), 0);
 }
 
 #[test]
@@ -110,10 +109,10 @@ fn test_unbounded_wait_can_resume_without_deadlines() {
     let mut handle = application.begin_shutdown(ShutdownMode::Graceful);
     assert!(poll_once(handle.wait()).is_pending());
     assert!(poll_once(handle.wait()).is_pending());
-    assert_eq!(starts.load(Ordering::SeqCst), 1);
+    assert_eq!(starts.load_seq_cst(), 1);
     gate.trigger();
     assert!(ready(handle.wait()).expect("wait completes").is_success());
-    assert_eq!(aborts.load(Ordering::SeqCst), 0);
+    assert_eq!(aborts.load_seq_cst(), 0);
 }
 
 #[test]
@@ -123,11 +122,11 @@ fn test_cancel_and_resume_reuses_wait_and_grace_deadline() {
     let mut handle = application.begin_shutdown(ShutdownMode::Graceful);
     assert!(poll_once(handle.wait()).is_pending());
     assert!(poll_once(handle.wait()).is_pending());
-    assert_eq!(starts.load(Ordering::SeqCst), 1);
+    assert_eq!(starts.load_seq_cst(), 1);
     assert_eq!(timers.durations(), [Duration::from_secs(13)]);
     gate.trigger();
     assert!(ready(handle.wait()).expect("resumed wait").is_success());
-    assert_eq!(aborts.load(Ordering::SeqCst), 0);
+    assert_eq!(aborts.load_seq_cst(), 0);
 }
 
 #[test]
@@ -138,7 +137,7 @@ fn test_grace_timeout_preserves_wait_and_installs_termination_once() {
     assert!(poll_once(handle.wait()).is_pending());
     timers.trigger(0);
     assert!(poll_once(handle.wait()).is_pending());
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
+    assert_eq!(aborts.load_seq_cst(), 1);
     assert_eq!(timers.durations(), [Duration::from_secs(13), Duration::from_secs(7)]);
     assert!(poll_once(handle.wait()).is_pending());
     gate.trigger();
@@ -147,7 +146,7 @@ fn test_grace_timeout_preserves_wait_and_installs_termination_once() {
     assert!(error.report().incomplete().is_empty());
     assert!(error.report().is_complete());
     assert!(!error.report().is_success());
-    assert_eq!(starts.load(Ordering::SeqCst), 1);
+    assert_eq!(starts.load_seq_cst(), 1);
     assert_eq!(timers.durations().len(), 2);
 }
 
@@ -162,8 +161,8 @@ fn test_explicit_abort_preserves_active_wait_and_does_not_reset_termination_budg
     handle.abort();
     assert!(poll_once(handle.wait()).is_pending());
     assert_eq!(timers.durations(), [Duration::from_secs(13), Duration::from_secs(7)]);
-    assert_eq!(starts.load(Ordering::SeqCst), 1);
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
+    assert_eq!(starts.load_seq_cst(), 1);
+    assert_eq!(aborts.load_seq_cst(), 1);
     timers.trigger(1);
     let error = ready(handle.wait()).expect_err("termination deadline");
     assert_eq!(error.report().failures()[0].phase, ShutdownPhase::TerminationWait);
@@ -186,7 +185,7 @@ fn test_abort_after_grace_timeout_does_not_create_another_termination_timer() {
     let error = ready(handle.wait()).expect_err("both deadlines");
     let phases: Vec<_> = error.report().failures().iter().map(|failure| failure.phase).collect();
     assert_eq!(phases, [ShutdownPhase::GracefulWait, ShutdownPhase::TerminationWait]);
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
+    assert_eq!(aborts.load_seq_cst(), 1);
 }
 
 #[test]
@@ -200,7 +199,7 @@ fn test_zero_deadline_ready_wait_has_priority() {
             .expect("ready wait beats ready deadline")
             .is_success()
     );
-    assert_eq!(aborts.load(Ordering::SeqCst), 0);
+    assert_eq!(aborts.load_seq_cst(), 0);
 }
 
 #[test]
@@ -212,10 +211,10 @@ fn test_immediate_uses_termination_budget_and_preserves_it_after_cancellation() 
     handle.abort();
     assert!(poll_once(handle.wait()).is_pending());
     assert_eq!(timers.durations(), [Duration::from_secs(7)]);
-    assert_eq!(starts.load(Ordering::SeqCst), 1);
+    assert_eq!(starts.load_seq_cst(), 1);
     gate.trigger();
     assert!(ready(handle.wait()).expect("immediate completes").is_success());
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
+    assert_eq!(aborts.load_seq_cst(), 1);
 }
 
 #[test]

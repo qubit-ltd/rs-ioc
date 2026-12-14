@@ -10,11 +10,10 @@
 #[allow(dead_code)]
 mod support;
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::future::Future;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::task::Context;
 use std::task::Poll;
 use std::task::Wake;
@@ -32,11 +31,11 @@ struct CountWake(AtomicUsize);
 
 impl Wake for CountWake {
     fn wake(self: Arc<Self>) {
-        self.0.fetch_add(1, Ordering::SeqCst);
+        self.0.seq_cst().fetch_add(1);
     }
 
     fn wake_by_ref(self: &Arc<Self>) {
-        self.0.fetch_add(1, Ordering::SeqCst);
+        self.0.seq_cst().fetch_add(1);
     }
 }
 
@@ -119,16 +118,16 @@ fn test_immediately_ready_shutdown_yields_and_preserves_reverse_order() {
 
     assert!(wait.as_mut().poll(&mut context).is_pending());
     assert!(observed.lock().expect("log").len() < COUNT);
-    assert!(wake_counter.0.load(Ordering::SeqCst) > 0);
+    assert!(wake_counter.0.load_seq_cst() > 0);
 
     let competitor_polled = Arc::new(AtomicUsize::new(0));
     let competitor_seen = Arc::clone(&competitor_polled);
     let mut competitor = Box::pin(std::future::poll_fn(move |_| {
-        competitor_seen.fetch_add(1, Ordering::SeqCst);
+        competitor_seen.seq_cst().fetch_add(1);
         Poll::<()>::Ready(())
     }));
     assert!(competitor.as_mut().poll(&mut context).is_ready());
-    assert_eq!(competitor_polled.load(Ordering::SeqCst), 1);
+    assert_eq!(competitor_polled.load_seq_cst(), 1);
     assert!(observed.lock().expect("log").len() < COUNT);
 
     let mut result = None;
@@ -186,7 +185,7 @@ fn test_batch_skips_done_and_incomplete_entries_cooperatively() {
     let mut wait = Box::pin(shutdown.wait());
 
     assert!(wait.as_mut().poll(&mut context).is_pending());
-    assert_eq!(wake_counter.0.load(Ordering::SeqCst), 1);
+    assert_eq!(wake_counter.0.load_seq_cst(), 1);
     assert_eq!(aborts.lock().expect("log").len(), COUNT);
     assert!(wait.as_mut().poll(&mut context).is_ready());
 }
@@ -259,10 +258,10 @@ fn test_empty_and_batch_boundary_shutdowns_only_yield_when_work_remains() {
 
         if count <= 64 {
             assert!(poll.is_ready(), "{count} entries should finish in one poll");
-            assert_eq!(wake_counter.0.load(Ordering::SeqCst), 0);
+            assert_eq!(wake_counter.0.load_seq_cst(), 0);
         } else {
             assert!(poll.is_pending(), "65 entries should yield after the first batch");
-            assert_eq!(wake_counter.0.load(Ordering::SeqCst), 1);
+            assert_eq!(wake_counter.0.load_seq_cst(), 1);
             assert!(wait.as_mut().poll(&mut context).is_ready());
         }
         assert_eq!(observed.lock().expect("log").len(), count);
@@ -298,15 +297,15 @@ fn test_cancelling_at_batch_boundary_retains_active_wait_and_deadlines() {
                 Ok(Managed::asynchronous_with_graceful(
                     Arc::new(0),
                     move |_| {
-                        observed_abort.fetch_add(1, Ordering::SeqCst);
+                        observed_abort.seq_cst().fetch_add(1);
                         Ok(())
                     },
                     move |_| {
-                        observed_graceful.fetch_add(1, Ordering::SeqCst);
+                        observed_graceful.seq_cst().fetch_add(1);
                         Ok(())
                     },
                     move |_| {
-                        observed_starts.fetch_add(1, Ordering::SeqCst);
+                        observed_starts.seq_cst().fetch_add(1);
                         Box::pin(async move {
                             wait_gate.await;
                             Ok(())
@@ -329,7 +328,7 @@ fn test_cancelling_at_batch_boundary_retains_active_wait_and_deadlines() {
                     Ok(Managed::synchronous_with_graceful(
                         Arc::new(index),
                         move |_| {
-                            sync_stops.fetch_add(1, Ordering::SeqCst);
+                            sync_stops.seq_cst().fetch_add(1);
                             Ok(())
                         },
                         |_| Ok(()),
@@ -347,10 +346,10 @@ fn test_cancelling_at_batch_boundary_retains_active_wait_and_deadlines() {
     let mut borrowed_wait = Box::pin(shutdown.wait());
 
     assert!(borrowed_wait.as_mut().poll(&mut context).is_pending());
-    assert_eq!(wake_counter.0.load(Ordering::SeqCst), 1);
-    assert_eq!(sync_stops.load(Ordering::SeqCst), SYNC_COUNT);
-    assert_eq!(graceful_calls.load(Ordering::SeqCst), 1);
-    assert_eq!(wait_starts.load(Ordering::SeqCst), 1);
+    assert_eq!(wake_counter.0.load_seq_cst(), 1);
+    assert_eq!(sync_stops.load_seq_cst(), SYNC_COUNT);
+    assert_eq!(graceful_calls.load_seq_cst(), 1);
+    assert_eq!(wait_starts.load_seq_cst(), 1);
     assert_eq!(
         timers.durations(),
         [std::time::Duration::from_secs(30), std::time::Duration::from_secs(13),]
@@ -359,15 +358,15 @@ fn test_cancelling_at_batch_boundary_retains_active_wait_and_deadlines() {
 
     let mut resumed_wait = Box::pin(shutdown.wait());
     assert!(resumed_wait.as_mut().poll(&mut context).is_pending());
-    assert_eq!(wake_counter.0.load(Ordering::SeqCst), 1);
-    assert_eq!(wait_starts.load(Ordering::SeqCst), 1);
-    assert_eq!(graceful_calls.load(Ordering::SeqCst), 1);
+    assert_eq!(wake_counter.0.load_seq_cst(), 1);
+    assert_eq!(wait_starts.load_seq_cst(), 1);
+    assert_eq!(graceful_calls.load_seq_cst(), 1);
     assert_eq!(timers.durations().len(), 2);
 
     drop(resumed_wait);
     shutdown.abort();
-    assert_eq!(abort_calls.load(Ordering::SeqCst), 1);
-    assert_eq!(wait_starts.load(Ordering::SeqCst), 1);
+    assert_eq!(abort_calls.load_seq_cst(), 1);
+    assert_eq!(wait_starts.load_seq_cst(), 1);
     assert_eq!(
         timers.durations(),
         [
@@ -378,15 +377,15 @@ fn test_cancelling_at_batch_boundary_retains_active_wait_and_deadlines() {
     );
     let mut resumed_wait = Box::pin(shutdown.wait());
     assert!(resumed_wait.as_mut().poll(&mut context).is_pending());
-    assert_eq!(wake_counter.0.load(Ordering::SeqCst), 1);
-    assert_eq!(wait_starts.load(Ordering::SeqCst), 1);
-    assert_eq!(abort_calls.load(Ordering::SeqCst), 1);
+    assert_eq!(wake_counter.0.load_seq_cst(), 1);
+    assert_eq!(wait_starts.load_seq_cst(), 1);
+    assert_eq!(abort_calls.load_seq_cst(), 1);
 
     component_wait.trigger();
     assert!(resumed_wait.as_mut().poll(&mut context).is_ready());
-    assert_eq!(wait_starts.load(Ordering::SeqCst), 1);
-    assert_eq!(graceful_calls.load(Ordering::SeqCst), 1);
-    assert_eq!(abort_calls.load(Ordering::SeqCst), 1);
+    assert_eq!(wait_starts.load_seq_cst(), 1);
+    assert_eq!(graceful_calls.load_seq_cst(), 1);
+    assert_eq!(abort_calls.load_seq_cst(), 1);
     assert_eq!(timers.durations().len(), 3);
 }
 
@@ -414,11 +413,11 @@ fn test_ready_overall_deadline_wins_at_batch_yield_boundary() {
                     Ok(Managed::synchronous_with_graceful(
                         Arc::new(index),
                         move |_| {
-                            abort_calls.fetch_add(1, Ordering::SeqCst);
+                            abort_calls.seq_cst().fetch_add(1);
                             Ok(())
                         },
                         move |_| {
-                            graceful_calls.fetch_add(1, Ordering::SeqCst);
+                            graceful_calls.seq_cst().fetch_add(1);
                             if index == 1 {
                                 trigger_timers.trigger(0);
                             }
@@ -443,14 +442,14 @@ fn test_ready_overall_deadline_wins_at_batch_yield_boundary() {
     };
     let error = result.expect_err("overall deadline should be reported");
     assert!(error.report().overall_failure().is_some());
-    assert_eq!(graceful_calls.load(Ordering::SeqCst), 64);
+    assert_eq!(graceful_calls.load_seq_cst(), 64);
     // The first 64 entries synchronously confirm termination through their
     // stop callbacks; expiry aborts the one entry not visited yet.
-    assert_eq!(abort_calls.load(Ordering::SeqCst), COUNT);
+    assert_eq!(abort_calls.load_seq_cst(), COUNT);
     assert_eq!(timers.durations(), [std::time::Duration::from_secs(30)]);
     // The timer wakes its registered task once; the driver must not also
     // issue the cooperative self-wake after the deadline is already ready.
-    assert_eq!(wake_counter.0.load(Ordering::SeqCst), 1);
+    assert_eq!(wake_counter.0.load_seq_cst(), 1);
 }
 
 #[test]
@@ -477,14 +476,14 @@ fn test_newly_started_ready_wait_wins_before_overall_deadline_at_batch_boundary(
                             Arc::new(index),
                             |_| Ok(()),
                             move |_| {
-                                graceful_calls.fetch_add(1, Ordering::SeqCst);
+                                graceful_calls.seq_cst().fetch_add(1);
                                 trigger_timers.trigger(0);
                                 Ok(())
                             },
                             move |_| {
                                 let ready_wait_polls = Arc::clone(&ready_wait_polls);
                                 Box::pin(std::future::poll_fn(move |_| {
-                                    ready_wait_polls.fetch_add(1, Ordering::SeqCst);
+                                    ready_wait_polls.seq_cst().fetch_add(1);
                                     Poll::Ready(Ok(()))
                                 }))
                             },
@@ -494,7 +493,7 @@ fn test_newly_started_ready_wait_wins_before_overall_deadline_at_batch_boundary(
                             Arc::new(index),
                             |_| Ok(()),
                             move |_| {
-                                graceful_calls.fetch_add(1, Ordering::SeqCst);
+                                graceful_calls.seq_cst().fetch_add(1);
                                 Ok(())
                             },
                         ))
@@ -511,6 +510,6 @@ fn test_newly_started_ready_wait_wins_before_overall_deadline_at_batch_boundary(
 
     let error = result.expect_err("overall deadline should be reported");
     assert!(error.report().overall_failure().is_some());
-    assert_eq!(graceful_calls.load(Ordering::SeqCst), 64);
-    assert_eq!(ready_wait_polls.load(Ordering::SeqCst), 1);
+    assert_eq!(graceful_calls.load_seq_cst(), 64);
+    assert_eq!(ready_wait_polls.load_seq_cst(), 1);
 }

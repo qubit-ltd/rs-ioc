@@ -6,12 +6,11 @@
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::error::Error;
 use std::future::Future;
 use std::pin::pin;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::task::Context;
 use std::task::Poll;
 use std::task::Waker;
@@ -39,18 +38,18 @@ fn ready<F: Future>(future: F) -> F::Output {
 
 #[test]
 fn test_graph_errors_precede_any_user_factory() {
-    static RUNS: AtomicUsize = AtomicUsize::new(0);
-    RUNS.store(0, Ordering::SeqCst);
+    static RUNS: AtomicUsize = AtomicUsize::const_new(0);
+    RUNS.store_seq_cst(0);
     let mut missing = ContainerBuilder::new();
     missing
         .register_factory::<u64, _>(&[Dependency::of::<u32>()], |_| {
-            RUNS.fetch_add(1, Ordering::SeqCst);
+            RUNS.seq_cst().fetch_add(1);
             Ok(Arc::new(1))
         })
         .expect("stage missing consumer");
     let error = missing.build_all().err().expect("missing dependency");
     assert!(matches!(error.cause(), BuildError::MissingDependency { path, .. } if !path.is_empty()));
-    assert_eq!(RUNS.load(Ordering::SeqCst), 0);
+    assert_eq!(RUNS.load_seq_cst(), 0);
 
     let mut ambiguous = ContainerBuilder::new();
     for id in ["left", "right"] {
@@ -66,7 +65,7 @@ fn test_graph_errors_precede_any_user_factory() {
     }
     ambiguous
         .register_factory::<u64, _>(&[Dependency::of::<u32>()], |_| {
-            RUNS.fetch_add(1, Ordering::SeqCst);
+            RUNS.seq_cst().fetch_add(1);
             Ok(Arc::new(1))
         })
         .expect("stage ambiguous consumer");
@@ -75,38 +74,38 @@ fn test_graph_errors_precede_any_user_factory() {
         matches!(error.cause(), BuildError::AmbiguousBinding { candidates, path, .. }
         if candidates.len() == 2 && !path.is_empty())
     );
-    assert_eq!(RUNS.load(Ordering::SeqCst), 0);
+    assert_eq!(RUNS.load_seq_cst(), 0);
 
     struct CycleA;
     struct CycleB;
     let mut cyclic = ContainerBuilder::new();
     cyclic
         .register_factory::<CycleA, _>(&[Dependency::of::<CycleB>()], |_| {
-            RUNS.fetch_add(1, Ordering::SeqCst);
+            RUNS.seq_cst().fetch_add(1);
             Ok(Arc::new(CycleA))
         })
         .expect("stage first node");
     cyclic
         .register_factory::<CycleB, _>(&[Dependency::of::<CycleA>()], |_| {
-            RUNS.fetch_add(1, Ordering::SeqCst);
+            RUNS.seq_cst().fetch_add(1);
             Ok(Arc::new(CycleB))
         })
         .expect("stage second node");
     let error = cyclic.build_all().err().expect("dependency cycle");
     assert!(matches!(error.cause(), BuildError::DependencyCycle { path } if path.len() >= 3));
-    assert_eq!(RUNS.load(Ordering::SeqCst), 0);
+    assert_eq!(RUNS.load_seq_cst(), 0);
 }
 
 #[test]
 fn test_mixed_factories_require_async_build_and_share_results() {
-    static RUNS: AtomicUsize = AtomicUsize::new(0);
-    RUNS.store(0, Ordering::SeqCst);
+    static RUNS: AtomicUsize = AtomicUsize::const_new(0);
+    RUNS.store_seq_cst(0);
     /// Builds the same graph for sync rejection and async success.
     fn builder() -> ContainerBuilder {
         let mut builder = ContainerBuilder::new();
         builder
             .register_factory::<u32, _>(&[], |_| {
-                RUNS.fetch_add(1, Ordering::SeqCst);
+                RUNS.seq_cst().fetch_add(1);
                 Ok(Arc::new(3))
             })
             .expect("stage sync factory");
@@ -114,7 +113,7 @@ fn test_mixed_factories_require_async_build_and_share_results() {
             .register_async_factory::<u64, _>(&[Dependency::of::<u32>()], |context| {
                 let value = context.get::<u32>().expect("declared dependency");
                 Box::pin(async move {
-                    RUNS.fetch_add(1, Ordering::SeqCst);
+                    RUNS.seq_cst().fetch_add(1);
                     Ok(Arc::new(u64::from(*value) + 4))
                 })
             })
@@ -124,11 +123,11 @@ fn test_mixed_factories_require_async_build_and_share_results() {
     assert!(
         matches!(builder().build_all(), Err(failure) if matches!(failure.cause(), BuildError::AsyncRequired { .. }))
     );
-    assert_eq!(RUNS.load(Ordering::SeqCst), 0);
+    assert_eq!(RUNS.load_seq_cst(), 0);
     let application = ready(builder().build_all_async()).expect("mixed graph builds asynchronously");
     let context = application.context();
     assert_eq!(*context.get::<u64>().expect("async result"), 7);
-    assert_eq!(RUNS.load(Ordering::SeqCst), 2);
+    assert_eq!(RUNS.load_seq_cst(), 2);
 }
 
 struct EmptySpec;

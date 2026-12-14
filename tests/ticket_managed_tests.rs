@@ -9,11 +9,10 @@
 #[allow(dead_code)]
 mod support;
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::error::Error;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use qubit_ioc::Application;
@@ -57,7 +56,7 @@ impl Ticket {
 
 impl Drop for Ticket {
     fn drop(&mut self) {
-        self.probe.ticket_drops.fetch_add(1, Ordering::SeqCst);
+        self.probe.ticket_drops.seq_cst().fetch_add(1);
     }
 }
 
@@ -78,11 +77,11 @@ fn abort_only(probe: &Arc<Probe>, gate: Gate) -> Managed<Worker> {
     Managed::asynchronous_with_ticket(
         Arc::new(Worker),
         move |_| {
-            request_probe.aborts.fetch_add(1, Ordering::SeqCst);
+            request_probe.aborts.seq_cst().fetch_add(1);
             Ok(Ticket::new(7, &request_probe))
         },
         move |_, ticket: Ticket| {
-            wait_probe.wait_creations.fetch_add(1, Ordering::SeqCst);
+            wait_probe.wait_creations.seq_cst().fetch_add(1);
             Box::pin(async move {
                 ticket
                     .probe
@@ -107,7 +106,7 @@ fn graceful(probe: &Arc<Probe>, gate: Gate, graceful_fails: bool, abort_fails: b
     Managed::asynchronous_with_graceful_ticket(
         Arc::new(Worker),
         move |_| {
-            abort_probe.aborts.fetch_add(1, Ordering::SeqCst);
+            abort_probe.aborts.seq_cst().fetch_add(1);
             if abort_fails {
                 Err(CleanupError::new(std::io::Error::other("abort request failed")))
             } else {
@@ -115,7 +114,7 @@ fn graceful(probe: &Arc<Probe>, gate: Gate, graceful_fails: bool, abort_fails: b
             }
         },
         move |_| {
-            graceful_probe.gracefuls.fetch_add(1, Ordering::SeqCst);
+            graceful_probe.gracefuls.seq_cst().fetch_add(1);
             if graceful_fails {
                 Err(CleanupError::new(std::io::Error::other("graceful request failed")))
             } else {
@@ -123,7 +122,7 @@ fn graceful(probe: &Arc<Probe>, gate: Gate, graceful_fails: bool, abort_fails: b
             }
         },
         move |_, ticket: Ticket| {
-            wait_probe.wait_creations.fetch_add(1, Ordering::SeqCst);
+            wait_probe.wait_creations.seq_cst().fetch_add(1);
             Box::pin(async move {
                 ticket
                     .probe
@@ -146,7 +145,7 @@ fn observed(probe: &Probe) -> Vec<u64> {
 
 /// Reads one counter without hiding which operation it represents.
 fn count(counter: &AtomicUsize) -> usize {
-    counter.load(Ordering::SeqCst)
+    counter.load_seq_cst()
 }
 
 #[test]

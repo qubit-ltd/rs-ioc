@@ -5,12 +5,11 @@
 //
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::error::Error;
 use std::future::Future;
 use std::pin::pin;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::task::Context;
 use std::task::Poll;
 use std::task::Waker;
@@ -71,7 +70,7 @@ fn test_injected_async_rejects_missing_before_factory_runs() {
     let captured = Arc::clone(&calls);
     builder
         .register_injected_async_factory::<u64, (Arc<u32>,), _>(move |_| {
-            captured.fetch_add(1, Ordering::SeqCst);
+            captured.seq_cst().fetch_add(1);
             Box::pin(async { Ok(Arc::new(1)) })
         })
         .expect("stage injected factory");
@@ -80,7 +79,7 @@ fn test_injected_async_rejects_missing_before_factory_runs() {
         .err()
         .expect("missing dependency must fail");
     assert!(matches!(error.cause(), BuildError::MissingDependency { .. }));
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load_seq_cst(), 0);
 }
 
 #[test]
@@ -101,7 +100,7 @@ fn test_injected_async_rejects_ambiguous_before_factory_runs() {
     let captured = Arc::clone(&calls);
     builder
         .register_injected_async_factory::<usize, (Arc<str>,), _>(move |_| {
-            captured.fetch_add(1, Ordering::SeqCst);
+            captured.seq_cst().fetch_add(1);
             Box::pin(async { Ok(Arc::new(1)) })
         })
         .expect("stage injected factory");
@@ -110,7 +109,7 @@ fn test_injected_async_rejects_ambiguous_before_factory_runs() {
         .err()
         .expect("ambiguous dependency must fail");
     assert!(matches!(error.cause(), BuildError::AmbiguousBinding { .. }));
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load_seq_cst(), 0);
 }
 
 #[test]
@@ -120,14 +119,14 @@ fn test_injected_async_sync_build_preflight() {
     let captured = Arc::clone(&calls);
     builder
         .register_injected_async_factory::<u32, (), _>(move |_| {
-            captured.fetch_add(1, Ordering::SeqCst);
+            captured.seq_cst().fetch_add(1);
             Box::pin(async { Ok(Arc::new(1)) })
         })
         .expect("stage injected async factory");
 
     let error = builder.build_all().err().expect("async factory requires async build");
     assert!(matches!(error.cause(), BuildError::AsyncRequired { .. }));
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load_seq_cst(), 0);
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -145,7 +144,7 @@ fn test_injected_managed_async_rollback() {
                 Ok(Managed::asynchronous(
                     Arc::new(()),
                     move |_| {
-                        abort_count.fetch_add(1, Ordering::SeqCst);
+                        abort_count.seq_cst().fetch_add(1);
                         Ok(())
                     },
                     |_| Box::pin(async { Ok(()) }),
@@ -171,7 +170,7 @@ fn test_injected_managed_async_rollback() {
             .is::<LaterFailure>()
     );
     ready(failure.wait_cleanup());
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
+    assert_eq!(aborts.load_seq_cst(), 1);
 }
 
 #[test]
@@ -189,7 +188,7 @@ fn test_injected_async_cancellation_stops_later_factory() {
     let later_calls = Arc::clone(&calls);
     builder
         .register_injected_async_factory::<u64, (), _>(move |_| {
-            later_calls.fetch_add(1, Ordering::SeqCst);
+            later_calls.seq_cst().fetch_add(1);
             Box::pin(async { Ok(Arc::new(2)) })
         })
         .expect("stage later factory");
@@ -199,5 +198,5 @@ fn test_injected_async_cancellation_stops_later_factory() {
     let mut context = Context::from_waker(waker);
     assert!(future.as_mut().poll(&mut context).is_pending());
     drop(future);
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load_seq_cst(), 0);
 }

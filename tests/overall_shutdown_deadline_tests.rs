@@ -8,12 +8,11 @@
 
 mod support;
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::error::Error;
 use std::future::Future;
 use std::io;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::task::Context;
 use std::task::Poll;
 use std::time::Duration;
@@ -43,7 +42,7 @@ where
             Ok(Managed::asynchronous_with_graceful(
                 Arc::new(T::default()),
                 move |_| {
-                    aborts.fetch_add(1, Ordering::SeqCst);
+                    aborts.seq_cst().fetch_add(1);
                     Ok(())
                 },
                 |_| Ok(()),
@@ -70,7 +69,7 @@ fn add_synchronous_resources(
                 },
                 move |_| {
                     Ok(Managed::synchronous(Arc::new(index), move |_| {
-                        stops.fetch_add(1, Ordering::SeqCst);
+                        stops.seq_cst().fetch_add(1);
                         if fail_at == Some(index) {
                             Err(CleanupError::new(io::Error::other("expected abort failure")))
                         } else {
@@ -95,7 +94,7 @@ fn test_immediate_shutdown_across_batches_does_not_create_overall_timer() {
                 Duration::from_secs(7),
                 Duration::from_secs(30),
                 move |_| {
-                    observed_timer_calls.fetch_add(1, Ordering::SeqCst);
+                    observed_timer_calls.seq_cst().fetch_add(1);
                     if timer_panics {
                         panic!("overall timer must not be created");
                     }
@@ -116,11 +115,11 @@ fn test_immediate_shutdown_across_batches_does_not_create_overall_timer() {
                 .expect("shutdown completes within bounded polls")
                 .expect("completed shutdown succeeds");
             assert!(report.overall_failure().is_none());
-            assert_eq!(timer_calls.load(Ordering::SeqCst), 0);
-            assert_eq!(stops.load(Ordering::SeqCst), count);
+            assert_eq!(timer_calls.load_seq_cst(), 0);
+            assert_eq!(stops.load_seq_cst(), count);
             assert_eq!(context.state(), ApplicationState::Closed);
             assert!(ready(shutdown.wait()).expect("repeat wait succeeds").is_success());
-            assert_eq!(stops.load(Ordering::SeqCst), count);
+            assert_eq!(stops.load_seq_cst(), count);
         }
     }
 }
@@ -136,7 +135,7 @@ fn test_immediate_shutdown_abort_failure_across_batches_does_not_create_overall_
         Duration::from_secs(7),
         Duration::from_secs(30),
         move |_| {
-            observed_timer_calls.fetch_add(1, Ordering::SeqCst);
+            observed_timer_calls.seq_cst().fetch_add(1);
             Box::pin(std::future::ready(()))
         },
     ));
@@ -167,8 +166,8 @@ fn test_immediate_shutdown_abort_failure_across_batches_does_not_create_overall_
         "expected abort failure"
     );
     assert_eq!(context.state(), ApplicationState::Incomplete);
-    assert_eq!(timer_calls.load(Ordering::SeqCst), 0);
-    assert_eq!(stops.load(Ordering::SeqCst), COUNT);
+    assert_eq!(timer_calls.load_seq_cst(), 0);
+    assert_eq!(stops.load_seq_cst(), COUNT);
 }
 
 #[test]
@@ -192,7 +191,7 @@ fn test_graceful_abort_before_first_wait_skips_overall_timer_when_all_work_is_do
         .expect("aborted shutdown succeeds");
     assert!(report.overall_failure().is_none());
     assert_eq!(timers.durations(), []);
-    assert_eq!(stops.load(Ordering::SeqCst), COUNT);
+    assert_eq!(stops.load_seq_cst(), COUNT);
 }
 
 #[test]
@@ -207,10 +206,10 @@ fn test_abort_restore_deadline_panic_does_not_restart_overall_timer() {
         Duration::from_secs(30),
         move |duration| {
             if duration == Duration::from_secs(30) {
-                observed_overall_calls.fetch_add(1, Ordering::SeqCst);
+                observed_overall_calls.seq_cst().fetch_add(1);
             }
             if duration == Duration::from_secs(7) {
-                observed_termination_calls.fetch_add(1, Ordering::SeqCst);
+                observed_termination_calls.seq_cst().fetch_add(1);
                 panic!("termination deadline factory panicked");
             }
             Box::pin(std::future::pending())
@@ -230,7 +229,7 @@ fn test_abort_restore_deadline_panic_does_not_restart_overall_timer() {
     let mut shutdown = application.begin_shutdown(ShutdownMode::Graceful);
 
     assert!(poll_once(shutdown.wait()).is_pending());
-    assert_eq!(overall_calls.load(Ordering::SeqCst), 1);
+    assert_eq!(overall_calls.load_seq_cst(), 1);
     shutdown.abort();
     let error = ready(shutdown.wait()).expect_err("termination deadline panic is reported");
 
@@ -238,8 +237,8 @@ fn test_abort_restore_deadline_panic_does_not_restart_overall_timer() {
     assert_eq!(error.report().incomplete(), [BindingKey::of::<u32>(None)]);
     assert_eq!(error.report().failures().len(), 1);
     assert_eq!(error.report().failures()[0].phase, ShutdownPhase::Deadline);
-    assert_eq!(overall_calls.load(Ordering::SeqCst), 1);
-    assert_eq!(termination_calls.load(Ordering::SeqCst), 1);
+    assert_eq!(overall_calls.load_seq_cst(), 1);
+    assert_eq!(termination_calls.load_seq_cst(), 1);
 }
 
 #[test]
@@ -262,8 +261,8 @@ fn test_pending_work_after_terminal_batch_still_starts_overall_timer_on_first_po
     let error = ready(shutdown.wait()).expect_err("overall deadline expires");
     assert!(error.report().overall_failure().is_some());
     assert_eq!(error.report().incomplete(), [BindingKey::of::<u32>(None)]);
-    assert_eq!(async_aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(sync_stops.load(Ordering::SeqCst), COUNT);
+    assert_eq!(async_aborts.load_seq_cst(), 1);
+    assert_eq!(sync_stops.load_seq_cst(), COUNT);
 }
 
 #[test]
@@ -297,8 +296,8 @@ fn test_overall_timeout_aborts_all_pending_entries_and_is_reported() {
         [BindingKey::of::<u64>(None), BindingKey::of::<u32>(None)]
     );
     assert_eq!(shutdown.pending().as_slice(), error.report().incomplete());
-    assert_eq!(second_aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(first_aborts.load(Ordering::SeqCst), 1);
+    assert_eq!(second_aborts.load_seq_cst(), 1);
+    assert_eq!(first_aborts.load_seq_cst(), 1);
     assert_eq!(timers.durations(), [Duration::from_secs(30), Duration::from_secs(13)]);
 }
 
@@ -359,7 +358,7 @@ fn test_abort_upgrade_does_not_restart_overall_deadline() {
     timers.trigger(0);
     let error = ready(shutdown.wait()).expect_err("overall deadline still applies after abort upgrade");
     assert!(error.report().overall_failure().is_some());
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
+    assert_eq!(aborts.load_seq_cst(), 1);
 }
 
 #[test]
@@ -412,7 +411,7 @@ fn test_overall_timer_factory_panic_is_reported_and_aborts_entries() {
     builder
         .register_managed_factory::<u32, _>(&[], move |_| {
             Ok(Managed::synchronous(Arc::new(1), move |_| {
-                observed_aborts.fetch_add(1, Ordering::SeqCst);
+                observed_aborts.seq_cst().fetch_add(1);
                 Ok(())
             }))
         })
@@ -430,7 +429,7 @@ fn test_overall_timer_factory_panic_is_reported_and_aborts_entries() {
             .to_string()
             .contains("overall deadline factory panicked")
     );
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
+    assert_eq!(aborts.load_seq_cst(), 1);
 }
 
 #[test]
@@ -459,14 +458,14 @@ fn test_immediate_sync_completion_does_not_start_overall_timer() {
         Duration::from_secs(7),
         Duration::ZERO,
         move |_| {
-            timer_calls.fetch_add(1, Ordering::SeqCst);
+            timer_calls.seq_cst().fetch_add(1);
             Box::pin(async {})
         },
     ));
     builder
         .register_managed_factory::<u32, _>(&[], move |_| {
             Ok(Managed::synchronous(Arc::new(1), move |_| {
-                stop_calls.fetch_add(1, Ordering::SeqCst);
+                stop_calls.seq_cst().fetch_add(1);
                 Ok(())
             }))
         })
@@ -477,10 +476,10 @@ fn test_immediate_sync_completion_does_not_start_overall_timer() {
     let report = ready(shutdown.wait()).expect("already completed shutdown");
     assert!(report.is_success());
     assert!(report.overall_failure().is_none());
-    assert_eq!(timers.load(Ordering::SeqCst), 0);
-    assert_eq!(stops.load(Ordering::SeqCst), 1);
+    assert_eq!(timers.load_seq_cst(), 0);
+    assert_eq!(stops.load_seq_cst(), 1);
     assert!(ready(shutdown.wait()).expect("repeat observation").is_success());
-    assert_eq!(stops.load(Ordering::SeqCst), 1);
+    assert_eq!(stops.load_seq_cst(), 1);
 }
 
 #[test]
@@ -547,7 +546,7 @@ fn test_immediate_mixed_completion_still_uses_overall_timer() {
     builder
         .register_managed_factory::<u64, _>(&[], move |_| {
             Ok(Managed::synchronous(Arc::new(1), move |_| {
-                sync_calls.fetch_add(1, Ordering::SeqCst);
+                sync_calls.seq_cst().fetch_add(1);
                 Ok(())
             }))
         })
@@ -562,8 +561,8 @@ fn test_immediate_mixed_completion_still_uses_overall_timer() {
     let error = ready(shutdown.wait()).expect_err("overall deadline expires");
     assert!(error.report().overall_failure().is_some());
     assert_eq!(error.report().incomplete(), [BindingKey::of::<u32>(None)]);
-    assert_eq!(async_aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(sync_stops.load(Ordering::SeqCst), 1);
+    assert_eq!(async_aborts.load_seq_cst(), 1);
+    assert_eq!(sync_stops.load_seq_cst(), 1);
 }
 
 #[test]
@@ -659,12 +658,12 @@ fn test_zero_overall_deadline_aborts_before_starting_component_wait() {
             Ok(Managed::asynchronous_with_graceful(
                 Arc::new(1),
                 move |_| {
-                    observed_aborts.fetch_add(1, Ordering::SeqCst);
+                    observed_aborts.seq_cst().fetch_add(1);
                     Ok(())
                 },
                 |_| Ok(()),
                 move |_| {
-                    observed_waits.fetch_add(1, Ordering::SeqCst);
+                    observed_waits.seq_cst().fetch_add(1);
                     Box::pin(std::future::pending::<Result<(), CleanupError>>())
                 },
             ))
@@ -675,7 +674,7 @@ fn test_zero_overall_deadline_aborts_before_starting_component_wait() {
     let error = ready(application.begin_shutdown(ShutdownMode::Graceful).wait())
         .expect_err("zero overall deadline expires immediately");
 
-    assert_eq!(waits.load(Ordering::SeqCst), 0);
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
+    assert_eq!(waits.load_seq_cst(), 0);
+    assert_eq!(aborts.load_seq_cst(), 1);
     assert_eq!(error.report().incomplete().len(), 1);
 }

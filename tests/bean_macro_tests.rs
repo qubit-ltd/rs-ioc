@@ -7,12 +7,11 @@
 // =============================================================================
 #![cfg(feature = "macros")]
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::error::Error;
 use std::future::Future;
 use std::pin::pin;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::task::Context;
 use std::task::Poll;
 use std::task::Waker;
@@ -235,32 +234,32 @@ impl ManagedGreeting for ManagedGreetingWorker {
     }
 }
 
-static MANAGED_GREETING_STOPS: AtomicUsize = AtomicUsize::new(0);
+static MANAGED_GREETING_STOPS: AtomicUsize = AtomicUsize::const_new(0);
 
 #[bean(marker = ManagedGreetingBean, bind = dyn ManagedGreeting, profile = "managed_test")]
 fn managed_greeting() -> Managed<ManagedGreetingWorker> {
     Managed::synchronous(Arc::new(ManagedGreetingWorker), |_| {
-        MANAGED_GREETING_STOPS.fetch_add(1, Ordering::SeqCst);
+        MANAGED_GREETING_STOPS.seq_cst().fetch_add(1);
         Ok(())
     })
 }
 
 struct AsyncManagedValue;
 
-static ASYNC_MANAGED_STOPS: AtomicUsize = AtomicUsize::new(0);
-static ASYNC_MANAGED_WAITS: AtomicUsize = AtomicUsize::new(0);
+static ASYNC_MANAGED_STOPS: AtomicUsize = AtomicUsize::const_new(0);
+static ASYNC_MANAGED_WAITS: AtomicUsize = AtomicUsize::const_new(0);
 
 #[bean(marker = AsyncManagedValueBean, profile = "managed_test")]
 async fn async_managed_value() -> Result<Managed<AsyncManagedValue>, BeanFailure> {
     Ok(Managed::asynchronous(
         Arc::new(AsyncManagedValue),
         |_| {
-            ASYNC_MANAGED_STOPS.fetch_add(1, Ordering::SeqCst);
+            ASYNC_MANAGED_STOPS.seq_cst().fetch_add(1);
             Ok(())
         },
         |_| {
             Box::pin(async {
-                ASYNC_MANAGED_WAITS.fetch_add(1, Ordering::SeqCst);
+                ASYNC_MANAGED_WAITS.seq_cst().fetch_add(1);
                 Ok(())
             })
         },
@@ -276,7 +275,7 @@ fn failed_managed_value() -> Result<Managed<FailedManagedValue>, BeanFailure> {
 
 #[test]
 fn test_sync_managed_bean_projects_one_instance_and_stops_once() {
-    MANAGED_GREETING_STOPS.store(0, Ordering::SeqCst);
+    MANAGED_GREETING_STOPS.store_seq_cst(0);
     let mut builder = ContainerBuilder::new()
         .wait_policy(WaitPolicy::unbounded())
         .active_profiles(&["managed_test"])
@@ -290,13 +289,13 @@ fn test_sync_managed_bean_projects_one_instance_and_stops_once() {
     assert_eq!(Arc::as_ptr(&concrete) as *const (), Arc::as_ptr(&alias) as *const ());
     let mut shutdown = application.begin_shutdown(ShutdownMode::Immediate);
     ready(shutdown.wait()).expect("managed shutdown succeeds");
-    assert_eq!(MANAGED_GREETING_STOPS.load(Ordering::SeqCst), 1);
+    assert_eq!(MANAGED_GREETING_STOPS.load_seq_cst(), 1);
 }
 
 #[test]
 fn test_async_managed_bean_waits_and_build_failure_runs_cleanup() {
-    ASYNC_MANAGED_STOPS.store(0, Ordering::SeqCst);
-    ASYNC_MANAGED_WAITS.store(0, Ordering::SeqCst);
+    ASYNC_MANAGED_STOPS.store_seq_cst(0);
+    ASYNC_MANAGED_WAITS.store_seq_cst(0);
     let mut builder = ContainerBuilder::new()
         .wait_policy(WaitPolicy::unbounded())
         .active_profiles(&["managed_test"])
@@ -309,11 +308,11 @@ fn test_async_managed_bean_waits_and_build_failure_runs_cleanup() {
     assert!(context.get::<AsyncManagedValue>().is_ok());
     let mut shutdown = application.begin_shutdown(ShutdownMode::Immediate);
     ready(shutdown.wait()).expect("async managed shutdown succeeds");
-    assert_eq!(ASYNC_MANAGED_STOPS.load(Ordering::SeqCst), 1);
-    assert_eq!(ASYNC_MANAGED_WAITS.load(Ordering::SeqCst), 1);
+    assert_eq!(ASYNC_MANAGED_STOPS.load_seq_cst(), 1);
+    assert_eq!(ASYNC_MANAGED_WAITS.load_seq_cst(), 1);
 
-    ASYNC_MANAGED_STOPS.store(0, Ordering::SeqCst);
-    ASYNC_MANAGED_WAITS.store(0, Ordering::SeqCst);
+    ASYNC_MANAGED_STOPS.store_seq_cst(0);
+    ASYNC_MANAGED_WAITS.store_seq_cst(0);
     let mut builder = ContainerBuilder::new()
         .wait_policy(WaitPolicy::unbounded())
         .active_profiles(&["managed_test"])
@@ -330,8 +329,8 @@ fn test_async_managed_bean_waits_and_build_failure_runs_cleanup() {
     assert!(matches!(failure.cause(), BuildError::FactoryFailed { .. }));
     let mut cleanup = failure.take_cleanup().expect("managed bean requires cleanup");
     ready(cleanup.wait()).expect("managed bean cleanup succeeds");
-    assert_eq!(ASYNC_MANAGED_STOPS.load(Ordering::SeqCst), 1);
-    assert_eq!(ASYNC_MANAGED_WAITS.load(Ordering::SeqCst), 1);
+    assert_eq!(ASYNC_MANAGED_STOPS.load_seq_cst(), 1);
+    assert_eq!(ASYNC_MANAGED_WAITS.load_seq_cst(), 1);
 }
 
 #[test]
@@ -495,14 +494,13 @@ fn test_bean_value_reads_declared_config_snapshot() {
     assert_eq!(context.get::<ConfiguredPort>().expect("configured port").0, 8140);
 }
 
-static GROUP_ORDER: AtomicUsize = AtomicUsize::new(0);
+static GROUP_ORDER: AtomicUsize = AtomicUsize::const_new(0);
 
 #[Configuration(profile = "prod")]
 mod grouped {
     use qubit_ioc::bean;
 
     use super::GROUP_ORDER;
-    use super::Ordering;
 
     #[derive(Debug)]
     pub struct First(pub usize);
@@ -515,12 +513,12 @@ mod grouped {
 
     #[bean(id = "group.first")]
     pub fn first() -> First {
-        First(GROUP_ORDER.fetch_add(1, Ordering::SeqCst))
+        First(GROUP_ORDER.seq_cst().fetch_add(1))
     }
 
     #[bean]
     pub fn second() -> Second {
-        Second(GROUP_ORDER.fetch_add(1, Ordering::SeqCst))
+        Second(GROUP_ORDER.seq_cst().fetch_add(1))
     }
 
     #[bean(profile = "default")]

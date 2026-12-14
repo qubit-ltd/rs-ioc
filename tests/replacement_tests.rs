@@ -8,9 +8,8 @@
 
 #![allow(clippy::result_large_err)]
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 
 use qubit_ioc::BindingKey;
 use qubit_ioc::BindingOptions;
@@ -222,7 +221,7 @@ fn test_replacement_reports_ambiguous_active_originals_before_factories() {
     builder
         .replace_definition(BindingKey::of::<u64>(None), move |draft| {
             draft.register_factory::<u64, _>(&[], move |_| {
-                captured.fetch_add(1, Ordering::SeqCst);
+                captured.seq_cst().fetch_add(1);
                 Ok(Arc::new(3))
             })
         })
@@ -231,7 +230,7 @@ fn test_replacement_reports_ambiguous_active_originals_before_factories() {
         builder.build_all(),
         Err(failure) if matches!(failure.cause(), BuildError::ReplacementOriginalAmbiguous { .. })
     ));
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load_seq_cst(), 0);
 }
 
 #[test]

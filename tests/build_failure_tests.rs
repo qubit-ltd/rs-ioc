@@ -7,6 +7,7 @@
 // =============================================================================
 //! Public rollback ownership and immediate build failure regressions.
 
+use qubit_atomic::atomic::primitive::{AtomicBool, AtomicUsize};
 use std::error::Error;
 use std::future::Future;
 use std::future::poll_fn;
@@ -15,9 +16,6 @@ use std::panic::catch_unwind;
 use std::pin::pin;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicBool;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::task::Context;
 use std::task::Poll;
 use std::task::Waker;
@@ -50,11 +48,11 @@ fn test_build_async_returns_failure_before_starting_pending_cleanup() {
             Ok(Managed::asynchronous(
                 Arc::new(Resource),
                 move |_| {
-                    abort_count.fetch_add(1, Ordering::SeqCst);
+                    abort_count.seq_cst().fetch_add(1);
                     Ok(())
                 },
                 move |_| {
-                    wait_count.fetch_add(1, Ordering::SeqCst);
+                    wait_count.seq_cst().fetch_add(1);
                     Box::pin(std::future::pending())
                 },
             ))
@@ -73,12 +71,12 @@ fn test_build_async_returns_failure_before_starting_pending_cleanup() {
         "build failure must be ready on its first poll without awaiting rollback"
     );
     assert_eq!(
-        aborts.load(Ordering::SeqCst),
+        aborts.load_seq_cst(),
         1,
         "the completed resource must be aborted exactly once"
     );
     assert_eq!(
-        waits.load(Ordering::SeqCst),
+        waits.load_seq_cst(),
         0,
         "the failed build must not start a rollback wait"
     );
@@ -101,11 +99,11 @@ fn failing_builder(aborts: Arc<AtomicUsize>, waits: Arc<AtomicUsize>) -> Contain
             Ok(Managed::asynchronous(
                 Arc::new(Resource),
                 move |_| {
-                    aborts.fetch_add(1, Ordering::SeqCst);
+                    aborts.seq_cst().fetch_add(1);
                     Ok(())
                 },
                 move |_| {
-                    waits.fetch_add(1, Ordering::SeqCst);
+                    waits.seq_cst().fetch_add(1);
                     Box::pin(async { Ok(()) })
                 },
             ))
@@ -135,12 +133,12 @@ fn test_all_build_modes_preserve_cause_and_transfer_cleanup_once() {
         .err()
         .expect("consumer fails");
         assert_eq!(
-            aborts.load(Ordering::SeqCst),
+            aborts.load_seq_cst(),
             1,
             "the completed resource must be aborted exactly once in every build mode"
         );
         assert_eq!(
-            waits.load(Ordering::SeqCst),
+            waits.load_seq_cst(),
             0,
             "no rollback wait may start before the caller claims the cleanup owner"
         );
@@ -200,13 +198,13 @@ fn test_all_build_modes_preserve_cause_and_transfer_cleanup_once() {
         );
         ready(cleanup.wait()).expect("rollback finishes");
         assert_eq!(
-            waits.load(Ordering::SeqCst),
+            waits.load_seq_cst(),
             1,
             "the claimed rollback owner must drive exactly one wait"
         );
         drop(cleanup);
         assert_eq!(
-            aborts.load(Ordering::SeqCst),
+            aborts.load_seq_cst(),
             1,
             "dropping the finished cleanup handle must not abort a second time"
         );
@@ -219,12 +217,12 @@ fn test_dropping_build_failure_does_not_start_wait_or_repeat_abort() {
     let waits = Arc::new(AtomicUsize::new(0));
     drop(failing_builder(Arc::clone(&aborts), Arc::clone(&waits)).build());
     assert_eq!(
-        aborts.load(Ordering::SeqCst),
+        aborts.load_seq_cst(),
         1,
         "dropping the failure must still abort the completed resource once"
     );
     assert_eq!(
-        waits.load(Ordering::SeqCst),
+        waits.load_seq_cst(),
         0,
         "dropping the failure must not start a rollback wait"
     );
@@ -237,7 +235,7 @@ fn test_graph_failure_has_no_cleanup_and_runs_no_factories() {
     let mut builder = ContainerBuilder::new().wait_policy(WaitPolicy::unbounded());
     builder
         .register_managed_factory::<Resource, _>(&[Dependency::of::<Failing>()], move |_| {
-            count.fetch_add(1, Ordering::SeqCst);
+            count.seq_cst().fetch_add(1);
             Ok(Managed::synchronous(Arc::new(Resource), |_| Ok(())))
         })
         .expect("register invalid graph");
@@ -252,7 +250,7 @@ fn test_graph_failure_has_no_cleanup_and_runs_no_factories() {
         "a graph failure owns nothing, so it must not hand out a rollback handle"
     );
     assert_eq!(
-        calls.load(Ordering::SeqCst),
+        calls.load_seq_cst(),
         0,
         "graph validation must reject the registration before any factory runs"
     );
@@ -366,11 +364,11 @@ fn test_factory_panic_propagates_and_only_aborts_completed_resources() {
                 Ok(Managed::asynchronous(
                     Arc::new(Resource),
                     move |_| {
-                        abort_count.fetch_add(1, Ordering::SeqCst);
+                        abort_count.seq_cst().fetch_add(1);
                         Ok(())
                     },
                     move |_| {
-                        wait_count.fetch_add(1, Ordering::SeqCst);
+                        wait_count.seq_cst().fetch_add(1);
                         Box::pin(async { Ok(()) })
                     },
                 ))
@@ -391,12 +389,12 @@ fn test_factory_panic_propagates_and_only_aborts_completed_resources() {
         .expect_err("factory panic propagates");
         assert_eq!(panic.downcast_ref::<&str>(), Some(&"factory unwind"));
         assert_eq!(
-            aborts.load(Ordering::SeqCst),
+            aborts.load_seq_cst(),
             1,
             "the completed resource must be aborted even when a factory unwinds"
         );
         assert_eq!(
-            waits.load(Ordering::SeqCst),
+            waits.load_seq_cst(),
             0,
             "an unwinding build must not start a rollback wait"
         );
@@ -415,11 +413,11 @@ fn test_cancelled_build_does_not_create_cleanup_wait() {
             Ok(Managed::asynchronous(
                 Arc::new(Resource),
                 move |_| {
-                    abort_count.fetch_add(1, Ordering::SeqCst);
+                    abort_count.seq_cst().fetch_add(1);
                     Ok(())
                 },
                 move |_| {
-                    wait_count.fetch_add(1, Ordering::SeqCst);
+                    wait_count.seq_cst().fetch_add(1);
                     Box::pin(async { Ok(()) })
                 },
             ))
@@ -439,12 +437,12 @@ fn test_cancelled_build_does_not_create_cleanup_wait() {
     );
     drop(build);
     assert_eq!(
-        aborts.load(Ordering::SeqCst),
+        aborts.load_seq_cst(),
         1,
         "cancelling the pending build must still abort the completed resource"
     );
     assert_eq!(
-        waits.load(Ordering::SeqCst),
+        waits.load_seq_cst(),
         0,
         "a cancelled build must not create a cleanup wait"
     );
@@ -476,16 +474,16 @@ fn test_settle_waits_once_after_factory_failure_and_preserves_cause() {
         .build()
         .err()
         .expect("factory failure");
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(waits.load(Ordering::SeqCst), 0);
+    assert_eq!(aborts.load_seq_cst(), 1);
+    assert_eq!(waits.load_seq_cst(), 0);
 
     let settled = ready(failure.settle());
     assert!(matches!(settled.cause(), BuildError::FactoryFailed { .. }));
     assert!(settled.cleanup_report().expect("cleanup report").is_success());
     assert!(settled.to_string().contains("original failure"));
     assert!(settled.to_string().contains("cleanup succeeded"));
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(waits.load(Ordering::SeqCst), 1);
+    assert_eq!(aborts.load_seq_cst(), 1);
+    assert_eq!(waits.load_seq_cst(), 1);
 }
 
 #[test]
@@ -499,7 +497,7 @@ fn test_settle_failed_wait_keeps_factory_error_first_in_source_chain() {
                 Arc::new(Resource),
                 |_| Ok(()),
                 move |_| {
-                    wait_count.fetch_add(1, Ordering::SeqCst);
+                    wait_count.seq_cst().fetch_add(1);
                     Box::pin(async { Err(CleanupError::new(std::io::Error::other("wait failed"))) })
                 },
             ))
@@ -517,7 +515,7 @@ fn test_settle_failed_wait_keeps_factory_error_first_in_source_chain() {
     assert!(!report.is_success());
     assert_eq!(report.failures().len(), 1);
     assert_eq!(report.failures()[0].phase, ShutdownPhase::Wait);
-    assert_eq!(waits.load(Ordering::SeqCst), 1);
+    assert_eq!(waits.load_seq_cst(), 1);
     assert!(settled.to_string().contains("factory failed"));
     assert!(settled.to_string().contains("cleanup failed"));
     let source = settled.source().expect("original build error");
@@ -544,13 +542,13 @@ fn test_cancelled_wait_cleanup_resumes_without_repeating_callbacks() {
             Ok(Managed::asynchronous(
                 Arc::new(Resource),
                 move |_| {
-                    abort_count.fetch_add(1, Ordering::SeqCst);
+                    abort_count.seq_cst().fetch_add(1);
                     Ok(())
                 },
                 move |_| {
-                    wait_count.fetch_add(1, Ordering::SeqCst);
+                    wait_count.seq_cst().fetch_add(1);
                     Box::pin(poll_fn(move |_| {
-                        if wait_ready.load(Ordering::SeqCst) {
+                        if wait_ready.load_seq_cst() {
                             Poll::Ready(Ok(()))
                         } else {
                             Poll::Pending
@@ -567,8 +565,8 @@ fn test_cancelled_wait_cleanup_resumes_without_repeating_callbacks() {
         .expect("failing factory");
     builder.root::<Failing>();
     let mut failure = builder.build().err().expect("factory failure");
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(waits.load(Ordering::SeqCst), 0);
+    assert_eq!(aborts.load_seq_cst(), 1);
+    assert_eq!(waits.load_seq_cst(), 0);
     let mut first = Box::pin(failure.wait_cleanup());
     assert!(
         first
@@ -577,11 +575,11 @@ fn test_cancelled_wait_cleanup_resumes_without_repeating_callbacks() {
             .is_pending()
     );
     drop(first);
-    ready_flag.store(true, Ordering::SeqCst);
+    ready_flag.store_seq_cst(true);
     let report = ready(failure.wait_cleanup()).expect("rollback report");
     assert!(report.is_success());
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(waits.load(Ordering::SeqCst), 1);
+    assert_eq!(aborts.load_seq_cst(), 1);
+    assert_eq!(waits.load_seq_cst(), 1);
 }
 
 #[test]
@@ -629,8 +627,8 @@ fn test_wait_cleanup_waits_once_after_build_returns() {
         .build()
         .err()
         .expect("factory failure");
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(waits.load(Ordering::SeqCst), 0);
+    assert_eq!(aborts.load_seq_cst(), 1);
+    assert_eq!(waits.load_seq_cst(), 0);
     let report = ready(failure.wait_cleanup()).expect("cleanup report");
     assert!(matches!(failure.cause(), BuildError::FactoryFailed { .. }));
     assert!(report.is_success());
@@ -638,8 +636,8 @@ fn test_wait_cleanup_waits_once_after_build_returns() {
     assert_eq!(repeated.mode(), report.mode());
     assert_eq!(repeated.failures().len(), report.failures().len());
     assert_eq!(repeated.incomplete(), report.incomplete());
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(waits.load(Ordering::SeqCst), 1);
+    assert_eq!(aborts.load_seq_cst(), 1);
+    assert_eq!(waits.load_seq_cst(), 1);
     let (cause, cleanup) = failure.into_parts();
     assert!(matches!(cause, BuildError::FactoryFailed { .. }));
     let mut cleanup = cleanup.expect("completed cleanup handle remains owned");
@@ -648,7 +646,7 @@ fn test_wait_cleanup_waits_once_after_build_returns() {
             .expect("stable completed handle report")
             .is_success()
     );
-    assert_eq!(waits.load(Ordering::SeqCst), 1);
+    assert_eq!(waits.load_seq_cst(), 1);
 }
 
 #[test]

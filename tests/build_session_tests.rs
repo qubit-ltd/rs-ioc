@@ -6,14 +6,12 @@
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
 //! Observable asynchronous build cancellation through the public API.
+use qubit_atomic::atomic::primitive::{AtomicBool, AtomicUsize};
 use std::error::Error;
 use std::future::Future;
 use std::future::poll_fn;
 use std::io::Error as IoError;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::task::Context;
 use std::task::Poll;
 use std::task::Waker;
@@ -49,13 +47,13 @@ fn builder(aborts: Arc<AtomicUsize>, waits: Arc<AtomicUsize>, done: Arc<AtomicBo
             Ok(Managed::asynchronous(
                 Arc::new(Resource),
                 move |_| {
-                    aborts.fetch_add(1, Ordering::SeqCst);
+                    aborts.seq_cst().fetch_add(1);
                     Ok(())
                 },
                 move |_| {
-                    waits.fetch_add(1, Ordering::SeqCst);
+                    waits.seq_cst().fetch_add(1);
                     Box::pin(poll_fn(move |_| {
-                        if done.load(Ordering::SeqCst) {
+                        if done.load_seq_cst() {
                             Poll::Ready(Ok(()))
                         } else {
                             Poll::Pending
@@ -80,25 +78,25 @@ fn test_unpolled_run_preserves_ready_and_success_transfers_ownership() {
     builder
         .register_managed_factory::<Resource, _>(&[], move |_| {
             Ok(Managed::synchronous(Arc::new(Resource), move |_| {
-                count.fetch_add(1, Ordering::SeqCst);
+                count.seq_cst().fetch_add(1);
                 Ok(())
             }))
         })
         .expect("resource");
     let mut session = builder.build_all_async_session();
     drop(session.run());
-    assert_eq!(aborts.load(Ordering::SeqCst), 0);
+    assert_eq!(aborts.load_seq_cst(), 0);
     let app = ready(session.run()).expect("retry unpolled run");
     assert!(matches!(ready(session.run()), Err(BuildSessionError::AlreadyFinished)));
     assert!(ready(session.wait_cancelled_cleanup()).is_none());
     drop(session);
-    assert_eq!(aborts.load(Ordering::SeqCst), 0);
+    assert_eq!(aborts.load_seq_cst(), 0);
     assert!(
         ready(app.begin_shutdown(ShutdownMode::Immediate).wait())
             .expect("shutdown")
             .is_success()
     );
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
+    assert_eq!(aborts.load_seq_cst(), 1);
 }
 
 #[test]
@@ -110,27 +108,27 @@ fn test_cancelled_run_and_wait_resume_once() {
     let mut run = Box::pin(session.run());
     assert!(run.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
     drop(run);
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(waits.load(Ordering::SeqCst), 0);
+    assert_eq!(aborts.load_seq_cst(), 1);
+    assert_eq!(waits.load_seq_cst(), 0);
     assert!(matches!(ready(session.run()), Err(BuildSessionError::Cancelled)));
     let mut wait = Box::pin(session.wait_cancelled_cleanup());
     assert!(wait.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
     drop(wait);
-    done.store(true, Ordering::SeqCst);
+    done.store_seq_cst(true);
     assert!(ready(session.wait_cancelled_cleanup()).expect("report").is_success());
     assert!(
         ready(session.wait_cancelled_cleanup())
             .expect("same report")
             .is_success()
     );
-    assert_eq!(waits.load(Ordering::SeqCst), 1);
+    assert_eq!(waits.load_seq_cst(), 1);
     let mut cleanup = session.take_cancelled_cleanup().expect("unique owner");
     assert!(session.take_cancelled_cleanup().is_none());
     assert!(ready(session.wait_cancelled_cleanup()).is_none());
     assert!(ready(cleanup.wait()).expect("stable report").is_success());
     drop(session);
     drop(cleanup);
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
+    assert_eq!(aborts.load_seq_cst(), 1);
 }
 
 #[test]
@@ -153,10 +151,10 @@ fn test_cancelled_wait_keeps_original_deadline_and_incomplete_report() {
         std::time::Duration::from_secs(1),
         std::time::Duration::from_secs(1),
         move |_| {
-            count.fetch_add(1, Ordering::SeqCst);
+            count.seq_cst().fetch_add(1);
             let clock = Arc::clone(&clock);
             Box::pin(poll_fn(move |_| {
-                if clock.load(Ordering::SeqCst) {
+                if clock.load_seq_cst() {
                     Poll::Ready(())
                 } else {
                     Poll::Pending
@@ -177,12 +175,12 @@ fn test_cancelled_wait_keeps_original_deadline_and_incomplete_report() {
     let mut wait = Box::pin(session.wait_cancelled_cleanup());
     assert!(wait.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
     drop(wait);
-    assert_eq!(timers.load(Ordering::SeqCst), 1);
-    expired.store(true, Ordering::SeqCst);
+    assert_eq!(timers.load_seq_cst(), 1);
+    expired.store_seq_cst(true);
     let report = ready(session.wait_cancelled_cleanup()).expect("timed out report");
     assert_eq!(report.incomplete(), [BindingKey::of::<Resource>(None)]);
     assert!(!report.is_success());
-    assert_eq!(timers.load(Ordering::SeqCst), 1);
+    assert_eq!(timers.load_seq_cst(), 1);
     assert_eq!(
         ready(session.wait_cancelled_cleanup())
             .expect("stable report")
@@ -199,7 +197,7 @@ fn test_factory_failure_retains_cleanup_in_build_failure() {
     builder
         .register_managed_factory::<Resource, _>(&[], move |_| {
             Ok(Managed::synchronous(Arc::new(Resource), move |_| {
-                count.fetch_add(1, Ordering::SeqCst);
+                count.seq_cst().fetch_add(1);
                 Ok(())
             }))
         })
@@ -223,7 +221,7 @@ fn test_factory_failure_retains_cleanup_in_build_failure() {
         panic!("expected build failure")
     };
     assert!(matches!(failure.cause(), BuildError::FactoryFailed { .. }));
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
+    assert_eq!(aborts.load_seq_cst(), 1);
     assert!(ready(session.wait_cancelled_cleanup()).is_none());
     assert!(
         ready(failure.wait_cleanup())
@@ -232,7 +230,7 @@ fn test_factory_failure_retains_cleanup_in_build_failure() {
     );
     assert!(matches!(ready(session.run()), Err(BuildSessionError::AlreadyFinished)));
     drop(failure);
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
+    assert_eq!(aborts.load_seq_cst(), 1);
 }
 
 #[test]
@@ -275,7 +273,7 @@ fn test_active_factory_drops_before_abort_including_unwind() {
     struct FactoryGuard(Arc<AtomicBool>);
     impl Drop for FactoryGuard {
         fn drop(&mut self) {
-            self.0.store(true, Ordering::SeqCst);
+            self.0.store_seq_cst(true);
         }
     }
     for panic in [false, true] {
@@ -287,8 +285,8 @@ fn test_active_factory_drops_before_abort_including_unwind() {
         builder
             .register_managed_factory::<Resource, _>(&[], move |_| {
                 Ok(Managed::synchronous(Arc::new(Resource), move |_| {
-                    assert!(observed.load(Ordering::SeqCst), "active factory must drop before abort");
-                    count.fetch_add(1, Ordering::SeqCst);
+                    assert!(observed.load_seq_cst(), "active factory must drop before abort");
+                    count.seq_cst().fetch_add(1);
                     Ok(())
                 }))
             })
@@ -309,7 +307,7 @@ fn test_active_factory_drops_before_abort_including_unwind() {
             assert!(run.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
         }));
         assert_eq!(outcome.is_err(), panic);
-        assert_eq!(aborts.load(Ordering::SeqCst), 1);
+        assert_eq!(aborts.load_seq_cst(), 1);
         assert!(matches!(ready(session.run()), Err(BuildSessionError::Cancelled)));
         assert!(
             ready(session.wait_cancelled_cleanup())
@@ -317,7 +315,7 @@ fn test_active_factory_drops_before_abort_including_unwind() {
                 .is_success()
         );
         drop(session);
-        assert_eq!(aborts.load(Ordering::SeqCst), 1);
+        assert_eq!(aborts.load_seq_cst(), 1);
     }
 }
 
@@ -350,6 +348,6 @@ fn test_dropping_session_requests_no_repeated_abort_or_wait() {
     assert!(run.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
     drop(run);
     drop(session);
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(waits.load(Ordering::SeqCst), 0);
+    assert_eq!(aborts.load_seq_cst(), 1);
+    assert_eq!(waits.load_seq_cst(), 0);
 }

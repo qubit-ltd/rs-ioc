@@ -5,12 +5,11 @@
 //
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::error::Error;
 use std::future::Future;
 use std::pin::pin;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::task::Context;
 use std::task::Poll;
 use std::task::Waker;
@@ -52,7 +51,7 @@ fn scoped_validation_builder(calls: &Arc<AtomicUsize>) -> ContainerBuilder {
     let root_calls = Arc::clone(calls);
     builder
         .register_factory::<SelectedRoot, _>(&[], move |_| {
-            root_calls.fetch_add(1, Ordering::SeqCst);
+            root_calls.seq_cst().fetch_add(1);
             Ok(Arc::new(SelectedRoot))
         })
         .expect("stage selected root");
@@ -61,7 +60,7 @@ fn scoped_validation_builder(calls: &Arc<AtomicUsize>) -> ContainerBuilder {
         .register_factory::<UnselectedWithMissingDependency, _>(
             &[Dependency::of::<MissingForUnselected>()],
             move |_| {
-                unselected_calls.fetch_add(1, Ordering::SeqCst);
+                unselected_calls.seq_cst().fetch_add(1);
                 Ok(Arc::new(UnselectedWithMissingDependency))
             },
         )
@@ -77,7 +76,7 @@ fn test_reachable_validates_only_selected_closure() {
         .build()
         .expect("default Reachable ignores the invalid unselected definition");
     assert!(application.context().get::<SelectedRoot>().is_ok());
-    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert_eq!(calls.load_seq_cst(), 1);
 }
 
 #[test]
@@ -89,7 +88,7 @@ fn test_all_active_rejects_missing_unselected_dependency_before_any_factory() {
         .err()
         .expect("AllActive validates the unselected definition");
     assert!(matches!(error.cause(), BuildError::MissingDependency { .. }));
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load_seq_cst(), 0);
 }
 
 fn ready<F: Future>(future: F) -> F::Output {
@@ -134,7 +133,7 @@ fn test_build_async_settled_waits_for_cleanup_before_returning_failure() {
                 Arc::new(SettledResource),
                 |_| Ok(()),
                 move |_| {
-                    wait_count.fetch_add(1, Ordering::SeqCst);
+                    wait_count.seq_cst().fetch_add(1);
                     Box::pin(async { Ok(()) })
                 },
             ))
@@ -152,7 +151,7 @@ fn test_build_async_settled_waits_for_cleanup_before_returning_failure() {
         Err(error) => error,
     };
     assert!(matches!(error.cause(), BuildError::FactoryFailed { .. }));
-    assert_eq!(waits.load(Ordering::SeqCst), 1);
+    assert_eq!(waits.load_seq_cst(), 1);
 }
 
 #[test]
@@ -167,11 +166,11 @@ fn test_build_all_async_settled_waits_for_managed_rollback() {
             Ok(Managed::asynchronous(
                 Arc::new(SettledResource),
                 move |_| {
-                    abort_count.fetch_add(1, Ordering::SeqCst);
+                    abort_count.seq_cst().fetch_add(1);
                     Ok(())
                 },
                 move |_| {
-                    wait_count.fetch_add(1, Ordering::SeqCst);
+                    wait_count.seq_cst().fetch_add(1);
                     Box::pin(async { Ok(()) })
                 },
             ))
@@ -189,8 +188,8 @@ fn test_build_all_async_settled_waits_for_managed_rollback() {
     };
     assert!(matches!(failure.cause(), BuildError::FactoryFailed { .. }));
     assert!(failure.cleanup_report().expect("rollback report").is_success());
-    assert_eq!(aborts.load(Ordering::SeqCst), 1);
-    assert_eq!(waits.load(Ordering::SeqCst), 1);
+    assert_eq!(aborts.load_seq_cst(), 1);
+    assert_eq!(waits.load_seq_cst(), 1);
 }
 
 #[test]
@@ -237,7 +236,7 @@ fn test_build_requires_async_before_running_any_factory() {
     let sync_calls = Arc::clone(&calls);
     builder
         .register_factory::<u32, _>(&[], move |_| {
-            sync_calls.fetch_add(1, Ordering::SeqCst);
+            sync_calls.seq_cst().fetch_add(1);
             Ok(Arc::new(1))
         })
         .expect("stage synchronous factory");
@@ -245,7 +244,7 @@ fn test_build_requires_async_before_running_any_factory() {
     let async_line = line!() + 2;
     builder
         .register_async_factory::<u64, _>(&[], move |_| {
-            async_calls.fetch_add(1, Ordering::SeqCst);
+            async_calls.seq_cst().fetch_add(1);
             Box::pin(async { Ok(Arc::new(2)) })
         })
         .expect("stage asynchronous factory");
@@ -259,7 +258,7 @@ fn test_build_requires_async_before_running_any_factory() {
             && definition.file == file!()
             && definition.line == async_line
             && definition.item == std::any::type_name::<u64>()));
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load_seq_cst(), 0);
 }
 
 #[test]
@@ -270,14 +269,14 @@ fn test_build_sync_root_ignores_unselected_async_factory() {
     let captured = Arc::clone(&sync_calls);
     builder
         .register_factory::<u32, _>(&[], move |_| {
-            captured.fetch_add(1, Ordering::SeqCst);
+            captured.seq_cst().fetch_add(1);
             Ok(Arc::new(1))
         })
         .expect("stage selected synchronous factory");
     let captured = Arc::clone(&async_calls);
     builder
         .register_async_factory::<u64, _>(&[], move |_| {
-            captured.fetch_add(1, Ordering::SeqCst);
+            captured.seq_cst().fetch_add(1);
             Box::pin(async { Ok(Arc::new(2)) })
         })
         .expect("stage unselected asynchronous factory");
@@ -288,8 +287,8 @@ fn test_build_sync_root_ignores_unselected_async_factory() {
     let context = application.context();
     assert_eq!(*context.get::<u32>().expect("selected synchronous value"), 1);
     assert!(context.get_all::<u64>().is_empty());
-    assert_eq!(sync_calls.load(Ordering::SeqCst), 1);
-    assert_eq!(async_calls.load(Ordering::SeqCst), 0);
+    assert_eq!(sync_calls.load_seq_cst(), 1);
+    assert_eq!(async_calls.load_seq_cst(), 0);
 }
 
 #[test]
@@ -457,7 +456,7 @@ fn test_build_async_cancellation_does_not_start_later_factory() {
     let later_calls = Arc::clone(&calls);
     builder
         .register_factory::<u64, _>(&[], move |_| {
-            later_calls.fetch_add(1, Ordering::SeqCst);
+            later_calls.seq_cst().fetch_add(1);
             Ok(Arc::new(2))
         })
         .expect("stage later factory");
@@ -467,7 +466,7 @@ fn test_build_async_cancellation_does_not_start_later_factory() {
     let mut poll_context = Context::from_waker(waker);
     assert!(future.as_mut().poll(&mut poll_context).is_pending());
     drop(future);
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load_seq_cst(), 0);
 }
 
 #[test]

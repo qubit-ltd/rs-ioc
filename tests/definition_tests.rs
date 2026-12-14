@@ -6,9 +6,8 @@
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 
 use qubit_ioc::BindingKey;
 use qubit_ioc::BindingOptions;
@@ -86,7 +85,7 @@ fn test_definition_validation_errors_preserve_source_and_do_not_execute_callback
     let error = Definition::<MemoryRepository>::builder()
         .source(source())
         .factory(move |_| {
-            captured.fetch_add(1, Ordering::SeqCst);
+            captured.seq_cst().fetch_add(1);
             Ok(Arc::new(MemoryRepository))
         })
         .bind::<dyn Repository, _>(BindingOptions::default(), |value| value)
@@ -101,7 +100,7 @@ fn test_definition_validation_errors_preserve_source_and_do_not_execute_callback
         }
         other => panic!("unexpected error: {other:?}"),
     }
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load_seq_cst(), 0);
     let error = Definition::<MemoryRepository>::builder()
         .source(source())
         .instance(Arc::new(MemoryRepository))
@@ -157,7 +156,7 @@ fn test_failed_definition_keeps_existing_factory_and_root() {
     let captured = Arc::clone(&existing_calls);
     builder
         .register_factory::<u32, _>(&[], move |_| {
-            captured.fetch_add(1, Ordering::SeqCst);
+            captured.seq_cst().fetch_add(1);
             Ok(Arc::new(7))
         })
         .expect("existing definition");
@@ -166,7 +165,7 @@ fn test_failed_definition_keeps_existing_factory_and_root() {
     let definition = Definition::<MemoryRepository>::builder()
         .source(source())
         .factory(move |_| {
-            captured.fetch_add(1, Ordering::SeqCst);
+            captured.seq_cst().fetch_add(1);
             Ok(Arc::new(MemoryRepository))
         })
         .dependencies(&[Dependency::of::<u32>(), Dependency::of::<u32>()])
@@ -182,13 +181,13 @@ fn test_failed_definition_keeps_existing_factory_and_root() {
         }
         other => panic!("unexpected error: {other:?}"),
     }
-    assert_eq!(existing_calls.load(Ordering::SeqCst), 0);
-    assert_eq!(failed_calls.load(Ordering::SeqCst), 0);
+    assert_eq!(existing_calls.load_seq_cst(), 0);
+    assert_eq!(failed_calls.load_seq_cst(), 0);
     let application = builder.build().expect("existing root still builds");
     let context = application.context();
     assert_eq!(*context.get::<u32>().expect("existing value"), 7);
-    assert_eq!(existing_calls.load(Ordering::SeqCst), 1);
-    assert_eq!(failed_calls.load(Ordering::SeqCst), 0);
+    assert_eq!(existing_calls.load_seq_cst(), 1);
+    assert_eq!(failed_calls.load_seq_cst(), 0);
 }
 
 /// Alias profiles inherit concrete options set after the alias declaration.
@@ -234,26 +233,26 @@ fn test_definition_supports_all_construction_sources_once() {
         let captured = Arc::clone(&calls);
         let definition = match kind {
             0 => {
-                calls.fetch_add(1, Ordering::SeqCst);
+                calls.seq_cst().fetch_add(1);
                 Definition::<u32>::builder().instance(Arc::new(42))
             }
             1 => Definition::<u32>::builder().factory(move |_| {
-                captured.fetch_add(1, Ordering::SeqCst);
+                captured.seq_cst().fetch_add(1);
                 Ok(Arc::new(42))
             }),
             2 => Definition::<u32>::builder().async_factory(move |_| {
                 Box::pin(async move {
-                    captured.fetch_add(1, Ordering::SeqCst);
+                    captured.seq_cst().fetch_add(1);
                     Ok(Arc::new(42))
                 })
             }),
             3 => Definition::<u32>::builder().managed_factory(move |_| {
-                captured.fetch_add(1, Ordering::SeqCst);
+                captured.seq_cst().fetch_add(1);
                 Ok(Managed::synchronous(Arc::new(42), |_| Ok(())))
             }),
             4 => Definition::<u32>::builder().managed_async_factory(move |_| {
                 Box::pin(async move {
-                    captured.fetch_add(1, Ordering::SeqCst);
+                    captured.seq_cst().fetch_add(1);
                     Ok(Managed::synchronous(Arc::new(42), |_| Ok(())))
                 })
             }),
@@ -263,7 +262,7 @@ fn test_definition_supports_all_construction_sources_once() {
         .expect("construction source");
         let mut builder = ContainerBuilder::new().wait_policy(WaitPolicy::unbounded());
         builder.register_definition(definition).expect("register source");
-        assert_eq!(calls.load(Ordering::SeqCst), usize::from(kind == 0));
+        assert_eq!(calls.load_seq_cst(), usize::from(kind == 0));
         let application = Builder::new_current_thread()
             .build()
             .expect("executor")
@@ -278,7 +277,7 @@ fn test_definition_supports_all_construction_sources_once() {
             ),
             "repeated lookups should return the same component"
         );
-        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert_eq!(calls.load_seq_cst(), 1);
     }
 }
 
@@ -319,7 +318,7 @@ fn test_definition_setters_replace_previous_configuration() {
         .dependencies(&[Dependency::of::<String>()])
         .dependencies(&[])
         .factory(move |_| {
-            captured.fetch_add(1, Ordering::SeqCst);
+            captured.seq_cst().fetch_add(1);
             Ok(Arc::new(1))
         })
         .instance(Arc::new(2))
@@ -331,7 +330,7 @@ fn test_definition_setters_replace_previous_configuration() {
     let application = builder.build_all().expect("obsolete dependency removed");
     let context = application.context();
     assert_eq!(*context.get::<u32>().expect("final factory value"), 3);
-    assert_eq!(obsolete_calls.load(Ordering::SeqCst), 0);
+    assert_eq!(obsolete_calls.load_seq_cst(), 0);
     let (actual, _) = context
         .binding_sources(&BindingKey::of::<u32>(None))
         .expect("final source");

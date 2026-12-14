@@ -7,9 +7,8 @@
 // =============================================================================
 //! Graph validation contracts that are unavailable through the public builder.
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 
 use crate::binding::PendingBinding;
 use crate::binding::PendingDefinition;
@@ -699,12 +698,12 @@ fn test_graph_validation_does_not_call_factories() {
     let calls = Arc::new(AtomicUsize::new(0));
     let factory_calls = Arc::clone(&calls);
     let factory = PendingBinding::sync_factory::<B, _>(BindingKey::of::<B>(None), false, 0, move |_| {
-        factory_calls.fetch_add(1, Ordering::SeqCst);
+        factory_calls.seq_cst().fetch_add(1);
         Ok(Arc::new(B))
     });
     let definition = PendingDefinition::new(source("B"), None, vec![], factory);
     ValidatedGraph::validate(vec![definition], &[]).expect("factory graph validates");
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load_seq_cst(), 0);
 }
 
 #[test]

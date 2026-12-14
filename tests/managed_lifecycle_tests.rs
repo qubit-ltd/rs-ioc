@@ -5,12 +5,11 @@
 //
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::future::Future;
 use std::pin::pin;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::task::Context;
 use std::task::Poll;
 use std::task::Waker;
@@ -110,7 +109,7 @@ fn test_sync_build_failure_stops_completed_managed_factories_once() {
     builder
         .register_managed_factory::<First, _>(&[], move |_| {
             Ok(Managed::synchronous(Arc::new(First), move |_| {
-                captured.fetch_add(1, Ordering::SeqCst);
+                captured.seq_cst().fetch_add(1);
                 Ok(())
             }))
         })
@@ -121,15 +120,15 @@ fn test_sync_build_failure_stops_completed_managed_factories_once() {
     let later = Arc::clone(&later_calls);
     builder
         .register_factory::<Third, _>(&[], move |_| {
-            later.fetch_add(1, Ordering::SeqCst);
+            later.seq_cst().fetch_add(1);
             Ok(Arc::new(Third))
         })
         .unwrap();
 
     let failure = builder.build_all().err().expect("factory must fail");
     assert!(matches!(failure.cause(), BuildError::FactoryFailed { .. }));
-    assert_eq!(stops.load(Ordering::SeqCst), 1);
-    assert_eq!(later_calls.load(Ordering::SeqCst), 0);
+    assert_eq!(stops.load_seq_cst(), 1);
+    assert_eq!(later_calls.load_seq_cst(), 0);
 }
 
 #[test]
@@ -413,13 +412,13 @@ fn test_cancelled_shutdown_wait_resumes_the_same_future() {
             Ok(Managed::asynchronous(
                 Arc::new(First),
                 move |_| {
-                    captured_stops.fetch_add(1, Ordering::SeqCst);
+                    captured_stops.seq_cst().fetch_add(1);
                     Ok(())
                 },
                 move |_| {
-                    captured_calls.fetch_add(1, Ordering::SeqCst);
+                    captured_calls.seq_cst().fetch_add(1);
                     Box::pin(std::future::poll_fn(move |_| {
-                        if captured_polls.fetch_add(1, Ordering::SeqCst) == 0 {
+                        if captured_polls.seq_cst().fetch_add(1) == 0 {
                             Poll::Pending
                         } else {
                             Poll::Ready(Ok(()))
@@ -433,7 +432,7 @@ fn test_cancelled_shutdown_wait_resumes_the_same_future() {
     let application = builder.build_all().expect("build managed component");
 
     let mut shutdown = application.begin_shutdown(ShutdownMode::Immediate);
-    assert_eq!(stops.load(Ordering::SeqCst), 1);
+    assert_eq!(stops.load_seq_cst(), 1);
 
     let mut first_wait = Box::pin(shutdown.wait());
     assert!(
@@ -451,9 +450,9 @@ fn test_cancelled_shutdown_wait_resumes_the_same_future() {
     ));
     drop(resumed_wait);
     assert!(run_ready(shutdown.wait()).is_ok());
-    assert_eq!(stops.load(Ordering::SeqCst), 1);
-    assert_eq!(callback_calls.load(Ordering::SeqCst), 1);
-    assert_eq!(future_polls.load(Ordering::SeqCst), 2);
+    assert_eq!(stops.load_seq_cst(), 1);
+    assert_eq!(callback_calls.load_seq_cst(), 1);
+    assert_eq!(future_polls.load_seq_cst(), 2);
 }
 
 #[test]
@@ -468,12 +467,12 @@ fn test_cancelled_async_build_stops_completed_components_without_waiting() {
             Ok(Managed::asynchronous(
                 Arc::new(First),
                 move |_| {
-                    captured_stops.fetch_add(1, Ordering::SeqCst);
+                    captured_stops.seq_cst().fetch_add(1);
                     Ok(())
                 },
                 move |_| {
                     Box::pin(async move {
-                        captured_waits.fetch_add(1, Ordering::SeqCst);
+                        captured_waits.seq_cst().fetch_add(1);
                         Ok(())
                     })
                 },
@@ -492,8 +491,8 @@ fn test_cancelled_async_build_stops_completed_components_without_waiting() {
             .is_pending()
     );
     drop(future);
-    assert_eq!(stops.load(Ordering::SeqCst), 1);
-    assert_eq!(waits.load(Ordering::SeqCst), 0);
+    assert_eq!(stops.load_seq_cst(), 1);
+    assert_eq!(waits.load_seq_cst(), 0);
 }
 
 #[test]
@@ -508,12 +507,12 @@ fn test_cancelled_wait_phase_has_already_stopped_all_components() {
             Ok(Managed::asynchronous(
                 Arc::new(First),
                 move |_| {
-                    captured_stops.fetch_add(1, Ordering::SeqCst);
+                    captured_stops.seq_cst().fetch_add(1);
                     Ok(())
                 },
                 move |_| {
                     Box::pin(async move {
-                        captured_waits.fetch_add(1, Ordering::SeqCst);
+                        captured_waits.seq_cst().fetch_add(1);
                         std::future::pending::<Result<(), CleanupError>>().await
                     })
                 },
@@ -529,8 +528,8 @@ fn test_cancelled_wait_phase_has_already_stopped_all_components() {
     let mut failure = run_ready(builder.build_all_async())
         .err()
         .expect("factory failure is immediate");
-    assert_eq!(stops.load(Ordering::SeqCst), 1);
-    assert_eq!(waits.load(Ordering::SeqCst), 0);
+    assert_eq!(stops.load_seq_cst(), 1);
+    assert_eq!(waits.load_seq_cst(), 0);
     let mut cleanup = failure.take_cleanup().expect("rollback owner");
     let mut future = Box::pin(cleanup.wait());
     assert!(
@@ -540,8 +539,8 @@ fn test_cancelled_wait_phase_has_already_stopped_all_components() {
             .is_pending()
     );
     drop(future);
-    assert_eq!(stops.load(Ordering::SeqCst), 1);
-    assert_eq!(waits.load(Ordering::SeqCst), 1);
+    assert_eq!(stops.load_seq_cst(), 1);
+    assert_eq!(waits.load_seq_cst(), 1);
 }
 
 trait Service: Send + Sync {
@@ -568,7 +567,7 @@ fn test_managed_concrete_definition_with_alias_stops_once() {
         ))
         .managed_factory(move |_| {
             Ok(Managed::synchronous(Arc::new(ConcreteService), move |_| {
-                captured.fetch_add(1, Ordering::SeqCst);
+                captured.seq_cst().fetch_add(1);
                 Ok(())
             }))
         })
@@ -582,7 +581,7 @@ fn test_managed_concrete_definition_with_alias_stops_once() {
 
     let mut shutdown = application.begin_shutdown(ShutdownMode::Immediate);
     run_ready(shutdown.wait()).unwrap();
-    assert_eq!(stops.load(Ordering::SeqCst), 1);
+    assert_eq!(stops.load_seq_cst(), 1);
 }
 
 #[test]
@@ -603,9 +602,9 @@ fn test_unselected_managed_factory_is_not_invoked() {
     let factory_stops = Arc::clone(&stops);
     builder
         .register_managed_factory::<First, _>(&[], move |_| {
-            factory_constructions.fetch_add(1, Ordering::SeqCst);
+            factory_constructions.seq_cst().fetch_add(1);
             Ok(Managed::synchronous(Arc::new(First), move |_| {
-                factory_stops.fetch_add(1, Ordering::SeqCst);
+                factory_stops.seq_cst().fetch_add(1);
                 Ok(())
             }))
         })
@@ -619,8 +618,8 @@ fn test_unselected_managed_factory_is_not_invoked() {
 
     let mut shutdown = application.begin_shutdown(ShutdownMode::Immediate);
     run_ready(shutdown.wait()).expect("shutdown succeeds");
-    assert_eq!(constructions.load(Ordering::SeqCst), 0);
-    assert_eq!(stops.load(Ordering::SeqCst), 0);
+    assert_eq!(constructions.load_seq_cst(), 0);
+    assert_eq!(stops.load_seq_cst(), 0);
 }
 
 #[test]
@@ -632,9 +631,9 @@ fn test_graph_failure_does_not_create_managed_resource() {
     let factory_stops = Arc::clone(&stops);
     builder
         .register_managed_factory::<First, _>(&[], move |_| {
-            factory_constructions.fetch_add(1, Ordering::SeqCst);
+            factory_constructions.seq_cst().fetch_add(1);
             Ok(Managed::synchronous(Arc::new(First), move |_| {
-                factory_stops.fetch_add(1, Ordering::SeqCst);
+                factory_stops.seq_cst().fetch_add(1);
                 Ok(())
             }))
         })
@@ -649,8 +648,8 @@ fn test_graph_failure_does_not_create_managed_resource() {
         Err(error) => error,
     };
     assert!(matches!(error.cause(), BuildError::MissingDependency { .. }));
-    assert_eq!(constructions.load(Ordering::SeqCst), 0);
-    assert_eq!(stops.load(Ordering::SeqCst), 0);
+    assert_eq!(constructions.load_seq_cst(), 0);
+    assert_eq!(stops.load_seq_cst(), 0);
 }
 
 #[test]
@@ -661,7 +660,7 @@ fn test_managed_factory_registration_with_options_stops_on_explicit_shutdown() {
     builder
         .register_managed_factory::<First, _>(&[], move |_| {
             Ok(Managed::synchronous(Arc::new(First), move |_| {
-                captured.fetch_add(1, Ordering::SeqCst);
+                captured.seq_cst().fetch_add(1);
                 Ok(())
             }))
         })
@@ -676,7 +675,7 @@ fn test_managed_factory_registration_with_options_stops_on_explicit_shutdown() {
             },
             move |_| {
                 Ok(Managed::synchronous(Arc::new(Second), move |_| {
-                    captured.fetch_add(1, Ordering::SeqCst);
+                    captured.seq_cst().fetch_add(1);
                     Ok(())
                 }))
             },
@@ -686,7 +685,7 @@ fn test_managed_factory_registration_with_options_stops_on_explicit_shutdown() {
 
     let mut shutdown = application.begin_shutdown(ShutdownMode::Immediate);
     run_ready(shutdown.wait()).unwrap();
-    assert_eq!(stops.load(Ordering::SeqCst), 2);
+    assert_eq!(stops.load_seq_cst(), 2);
 }
 
 #[test]
@@ -699,7 +698,7 @@ fn test_managed_async_and_sync_definitions_are_supported() {
             let captured = Arc::clone(&captured);
             Box::pin(async move {
                 Ok(Managed::synchronous(Arc::new(First), move |_| {
-                    captured.fetch_add(1, Ordering::SeqCst);
+                    captured.seq_cst().fetch_add(1);
                     Ok(())
                 }))
             })
@@ -718,7 +717,7 @@ fn test_managed_async_and_sync_definitions_are_supported() {
         .source(source)
         .managed_factory(move |_| {
             Ok(Managed::synchronous(Arc::new(ConcreteService), move |_| {
-                captured.fetch_add(1, Ordering::SeqCst);
+                captured.seq_cst().fetch_add(1);
                 Ok(())
             }))
         })
@@ -733,7 +732,7 @@ fn test_managed_async_and_sync_definitions_are_supported() {
 
     let mut shutdown = application.begin_shutdown(ShutdownMode::Immediate);
     run_ready(shutdown.wait()).unwrap();
-    assert_eq!(stops.load(Ordering::SeqCst), 2);
+    assert_eq!(stops.load_seq_cst(), 2);
 }
 
 #[test]
@@ -753,7 +752,7 @@ fn test_managed_async_definition_constructs_and_shuts_down() {
             let captured = Arc::clone(&captured);
             Box::pin(async move {
                 Ok(Managed::synchronous(Arc::new(ConcreteService), move |_| {
-                    captured.fetch_add(1, Ordering::SeqCst);
+                    captured.seq_cst().fetch_add(1);
                     Ok(())
                 }))
             })
@@ -769,7 +768,7 @@ fn test_managed_async_definition_constructs_and_shuts_down() {
 
     let mut shutdown = application.begin_shutdown(ShutdownMode::Immediate);
     run_ready(shutdown.wait()).unwrap();
-    assert_eq!(stops.load(Ordering::SeqCst), 1);
+    assert_eq!(stops.load_seq_cst(), 1);
 }
 
 #[test]
@@ -780,7 +779,7 @@ fn test_dropping_query_clone_does_not_stop_but_dropping_owner_stops_once() {
     builder
         .register_managed_factory::<First, _>(&[], move |_| {
             Ok(Managed::synchronous(Arc::new(First), move |_| {
-                captured.fetch_add(1, Ordering::SeqCst);
+                captured.seq_cst().fetch_add(1);
                 Ok(())
             }))
         })
@@ -788,9 +787,9 @@ fn test_dropping_query_clone_does_not_stop_but_dropping_owner_stops_once() {
     let application = builder.build_all().unwrap();
     let context = application.context().clone();
     drop(context);
-    assert_eq!(stops.load(Ordering::SeqCst), 0);
+    assert_eq!(stops.load_seq_cst(), 0);
     drop(application);
-    assert_eq!(stops.load(Ordering::SeqCst), 1);
+    assert_eq!(stops.load_seq_cst(), 1);
 }
 
 #[test]
@@ -807,13 +806,13 @@ fn test_explicit_drop_shutdown_stops_without_waiting() {
             Ok(Managed::asynchronous(
                 Arc::new(First),
                 move |_| {
-                    stop_count.fetch_add(1, Ordering::SeqCst);
+                    stop_count.seq_cst().fetch_add(1);
                     Ok(())
                 },
                 move |_| {
-                    wait_callback_count.fetch_add(1, Ordering::SeqCst);
+                    wait_callback_count.seq_cst().fetch_add(1);
                     Box::pin(async move {
-                        wait_count.fetch_add(1, Ordering::SeqCst);
+                        wait_count.seq_cst().fetch_add(1);
                         Ok(())
                     })
                 },
@@ -827,9 +826,9 @@ fn test_explicit_drop_shutdown_stops_without_waiting() {
             .expect("build managed component")
             .begin_shutdown(ShutdownMode::Immediate),
     );
-    assert_eq!(stops.load(Ordering::SeqCst), 1);
-    assert_eq!(wait_callbacks.load(Ordering::SeqCst), 0);
-    assert_eq!(waits.load(Ordering::SeqCst), 0);
+    assert_eq!(stops.load_seq_cst(), 1);
+    assert_eq!(wait_callbacks.load_seq_cst(), 0);
+    assert_eq!(waits.load_seq_cst(), 0);
 }
 
 #[test]
@@ -841,16 +840,16 @@ fn test_explicit_drop_untransferred_managed_aborts_once_without_starting_wait() 
     let managed = Managed::asynchronous(
         Arc::new(First),
         move |_| {
-            stop_count.fetch_add(1, Ordering::SeqCst);
+            stop_count.seq_cst().fetch_add(1);
             Ok(())
         },
         move |_| {
-            wait_count.fetch_add(1, Ordering::SeqCst);
+            wait_count.seq_cst().fetch_add(1);
             Box::pin(async { Ok(()) })
         },
     );
 
     drop(managed);
-    assert_eq!(stops.load(Ordering::SeqCst), 1);
-    assert_eq!(waits.load(Ordering::SeqCst), 0);
+    assert_eq!(stops.load_seq_cst(), 1);
+    assert_eq!(waits.load_seq_cst(), 0);
 }

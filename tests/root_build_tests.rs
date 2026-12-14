@@ -8,10 +8,9 @@
 
 #![allow(clippy::result_large_err)]
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::any::type_name;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 
 use qubit_ioc::BindingKey;
 use qubit_ioc::BindingOptions;
@@ -49,7 +48,7 @@ fn test_all_active_rejects_unselected_duplicate_before_factory() {
     let factory_calls = Arc::clone(&calls);
     builder
         .register_factory::<Wanted, _>(&[], move |_| {
-            factory_calls.fetch_add(1, Ordering::SeqCst);
+            factory_calls.seq_cst().fetch_add(1);
             Ok(Arc::new(Wanted))
         })
         .expect("root factory");
@@ -57,7 +56,7 @@ fn test_all_active_rejects_unselected_duplicate_before_factory() {
     builder.register_instance(Arc::new(Unused)).expect("second unused");
     builder.root::<Wanted>();
     assert!(matches!(builder.build(), Err(failure) if matches!(failure.cause(), BuildError::DuplicateBinding { .. })));
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load_seq_cst(), 0);
 }
 
 #[test]
@@ -164,7 +163,7 @@ fn test_all_active_only_constructs_root_and_ignores_unselected_async_and_managed
     let root_calls = Arc::clone(&calls);
     builder
         .register_factory::<Wanted, _>(&[], move |_| {
-            root_calls.fetch_add(1, Ordering::SeqCst);
+            root_calls.seq_cst().fetch_add(1);
             Ok(Arc::new(Wanted))
         })
         .expect("root factory");
@@ -179,7 +178,7 @@ fn test_all_active_only_constructs_root_and_ignores_unselected_async_and_managed
         .build()
         .expect("only root closure requires synchronous construction or wait policy");
     assert!(application.context().get::<Wanted>().is_ok());
-    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert_eq!(calls.load_seq_cst(), 1);
 }
 
 #[test]
@@ -189,7 +188,7 @@ fn test_all_active_async_build_validates_before_factories() {
     let root_calls = Arc::clone(&calls);
     builder
         .register_factory::<Wanted, _>(&[], move |_| {
-            root_calls.fetch_add(1, Ordering::SeqCst);
+            root_calls.seq_cst().fetch_add(1);
             Ok(Arc::new(Wanted))
         })
         .expect("root factory");
@@ -206,7 +205,7 @@ fn test_all_active_async_build_validates_before_factories() {
         runtime.block_on(builder.build_async()),
         Err(failure) if matches!(failure.cause(), BuildError::MissingDependency { .. })
     ));
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load_seq_cst(), 0);
 }
 
 #[test]
@@ -216,7 +215,7 @@ fn test_all_active_async_build_only_constructs_root_closure() {
     let root_calls = Arc::clone(&calls);
     builder
         .register_factory::<Wanted, _>(&[], move |_| {
-            root_calls.fetch_add(1, Ordering::SeqCst);
+            root_calls.seq_cst().fetch_add(1);
             Ok(Arc::new(Wanted))
         })
         .expect("root factory");
@@ -232,7 +231,7 @@ fn test_all_active_async_build_only_constructs_root_closure() {
         .expect("unselected managed factory needs no wait policy");
     assert!(application.context().get::<Wanted>().is_ok());
     assert!(application.context().get::<Unused>().is_err());
-    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert_eq!(calls.load_seq_cst(), 1);
 }
 
 #[test]
@@ -378,14 +377,14 @@ fn test_build_all_runs_every_staged_factory_even_when_a_root_is_registered() {
     let calls = Arc::clone(&wanted_calls);
     builder
         .register_factory::<Wanted, _>(&[], move |_| {
-            calls.fetch_add(1, Ordering::SeqCst);
+            calls.seq_cst().fetch_add(1);
             Ok(Arc::new(Wanted))
         })
         .expect("stage wanted factory");
     let calls = Arc::clone(&unused_calls);
     builder
         .register_factory::<Unused, _>(&[], move |_| {
-            calls.fetch_add(1, Ordering::SeqCst);
+            calls.seq_cst().fetch_add(1);
             Ok(Arc::new(Unused))
         })
         .expect("stage unused factory");
@@ -394,8 +393,8 @@ fn test_build_all_runs_every_staged_factory_even_when_a_root_is_registered() {
     let application = builder.build_all().expect("full graph builds");
 
     let context = application.context();
-    assert_eq!(wanted_calls.load(Ordering::SeqCst), 1);
-    assert_eq!(unused_calls.load(Ordering::SeqCst), 1);
+    assert_eq!(wanted_calls.load_seq_cst(), 1);
+    assert_eq!(unused_calls.load_seq_cst(), 1);
     assert!(context.get::<Unused>().is_ok());
 }
 
@@ -406,13 +405,13 @@ fn test_build_requires_at_least_one_root_before_running_factories() {
     let factory_calls = Arc::clone(&calls);
     builder
         .register_factory::<Wanted, _>(&[], move |_| {
-            factory_calls.fetch_add(1, Ordering::SeqCst);
+            factory_calls.seq_cst().fetch_add(1);
             Ok(Arc::new(Wanted))
         })
         .expect("stage wanted factory");
 
     assert!(matches!(builder.build(), Err(failure) if matches!(failure.cause(), BuildError::NoRootsSelected)));
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load_seq_cst(), 0);
 }
 
 #[test]
@@ -439,7 +438,7 @@ fn test_root_build_constructs_only_the_selected_definition_closure() {
     let calls_in_factory = Arc::clone(&calls);
     builder
         .register_factory::<Unused, _>(&[], move |_| {
-            calls_in_factory.fetch_add(1, Ordering::SeqCst);
+            calls_in_factory.seq_cst().fetch_add(1);
             Ok(Arc::new(Unused))
         })
         .expect("unused factory");
@@ -450,7 +449,7 @@ fn test_root_build_constructs_only_the_selected_definition_closure() {
     let context = application.context();
     assert!(context.get::<Wanted>().is_ok());
     assert!(context.get::<Unused>().is_err());
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load_seq_cst(), 0);
 }
 
 #[test]
@@ -570,7 +569,7 @@ fn test_root_build_skips_unrelated_definitions_in_wide_graph() {
                     ..BindingOptions::default()
                 },
                 move |_| {
-                    calls.fetch_add(1, Ordering::SeqCst);
+                    calls.seq_cst().fetch_add(1);
                     Ok(Arc::new(index as u32))
                 },
             )
@@ -591,7 +590,7 @@ fn test_root_build_skips_unrelated_definitions_in_wide_graph() {
                     ..BindingOptions::default()
                 },
                 move |_| {
-                    calls.fetch_add(1, Ordering::SeqCst);
+                    calls.seq_cst().fetch_add(1);
                     Ok(Arc::new(index as u32))
                 },
             )
@@ -600,6 +599,6 @@ fn test_root_build_skips_unrelated_definitions_in_wide_graph() {
     builder.root_by_id::<u32>("chain.n0").expect("select chain root");
 
     let _context = builder.build().expect("selected root closure builds");
-    assert_eq!(selected_calls.load(Ordering::SeqCst), CHAIN_COUNT);
-    assert_eq!(unselected_calls.load(Ordering::SeqCst), 0);
+    assert_eq!(selected_calls.load_seq_cst(), CHAIN_COUNT);
+    assert_eq!(unselected_calls.load_seq_cst(), 0);
 }
