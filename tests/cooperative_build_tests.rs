@@ -49,7 +49,7 @@ impl Wake for CountWake {
 }
 
 fn ready<F: Future>(future: F) -> F::Output {
-    match Box::pin(future).as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+    match std::pin::pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
         Poll::Ready(value) => value,
         Poll::Pending => panic!("expected ready future"),
     }
@@ -106,7 +106,7 @@ fn test_immediately_ready_build_yields_after_one_batch_and_preserves_order() {
     let wake_counter = Arc::new(CountWake(AtomicUsize::new(0)));
     let waker = Waker::from(Arc::clone(&wake_counter));
     let mut context = Context::from_waker(&waker);
-    let mut build = Box::pin(builder.build_all_async());
+    let mut build = std::pin::pin!(builder.build_all_async());
 
     assert!(build.as_mut().poll(&mut context).is_pending());
     assert!(executed.lock().expect("execution log").len() < BINDING_COUNT);
@@ -140,8 +140,8 @@ fn test_build_yields_to_a_competing_future_before_all_bindings_complete() {
     let builder = immediate_builder(BINDING_COUNT, Arc::clone(&build_calls));
     let competitor_polls = Arc::new(AtomicUsize::new(0));
     let observed_polls = Arc::clone(&competitor_polls);
-    let mut build = Box::pin(builder.build_all_async());
-    let mut competitor = Box::pin(std::future::poll_fn(move |_| {
+    let mut build = std::pin::pin!(builder.build_all_async());
+    let mut competitor = std::pin::pin!(std::future::poll_fn(move |_| {
         let polls = observed_polls.seq_cst().fetch_add(1) + 1;
         if polls == 1 { Poll::Pending } else { Poll::Ready(()) }
     }));
@@ -181,7 +181,7 @@ fn test_empty_and_batch_boundary_builds_only_yield_when_more_work_remains() {
         let wake_counter = Arc::new(CountWake(AtomicUsize::new(0)));
         let waker = Waker::from(Arc::clone(&wake_counter));
         let mut context = Context::from_waker(&waker);
-        let mut build = Box::pin(builder.build_all_async());
+        let mut build = std::pin::pin!(builder.build_all_async());
         let poll = build.as_mut().poll(&mut context);
 
         if count <= 64 {
@@ -210,7 +210,7 @@ fn test_factory_failure_after_a_yield_stops_the_remaining_order() {
             |_| Box::pin(async { Err(FactoryError::new(std::io::Error::other("expected failure"))) }),
         )
         .expect("register failing factory");
-    let mut build = Box::pin(builder.build_all_async());
+    let mut build = std::pin::pin!(builder.build_all_async());
     let waker = Waker::noop();
     let mut context = Context::from_waker(waker);
 

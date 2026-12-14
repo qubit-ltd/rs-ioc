@@ -34,7 +34,7 @@ struct Consumer;
 
 /// Polls a deterministic future which must complete immediately.
 fn ready<F: Future>(future: F) -> F::Output {
-    match Box::pin(future).as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+    match std::pin::pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
         Poll::Ready(value) => value,
         Poll::Pending => panic!("expected ready future"),
     }
@@ -304,7 +304,7 @@ fn test_active_factory_drops_before_abort_including_unwind() {
         builder.root::<Consumer>();
         let mut session = builder.build_async_session();
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let mut run = Box::pin(session.run());
+            let mut run = std::pin::pin!(session.run());
             assert!(run.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
         }));
         assert_eq!(outcome.is_err(), panic);

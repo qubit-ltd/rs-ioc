@@ -91,6 +91,7 @@ impl BuildSession {
     /// # Returns
     /// Returns the constructed application on success, or the failure that
     /// stopped construction.
+    #[allow(clippy::result_large_err)] // Preserve the documented by-value error API.
     pub async fn run(&mut self) -> Result<Application, BuildSessionError> {
         match self.state {
             SessionState::Ready => {}

@@ -114,7 +114,7 @@ fn test_immediately_ready_shutdown_yields_and_preserves_reverse_order() {
     let wake_counter = Arc::new(CountWake(AtomicUsize::new(0)));
     let waker = Waker::from(Arc::clone(&wake_counter));
     let mut context = Context::from_waker(&waker);
-    let mut wait = Box::pin(shutdown.wait());
+    let mut wait = std::pin::pin!(shutdown.wait());
 
     assert!(wait.as_mut().poll(&mut context).is_pending());
     assert!(observed.lock().expect("log").len() < COUNT);
@@ -122,7 +122,7 @@ fn test_immediately_ready_shutdown_yields_and_preserves_reverse_order() {
 
     let competitor_polled = Arc::new(AtomicUsize::new(0));
     let competitor_seen = Arc::clone(&competitor_polled);
-    let mut competitor = Box::pin(std::future::poll_fn(move |_| {
+    let mut competitor = std::pin::pin!(std::future::poll_fn(move |_| {
         competitor_seen.seq_cst().fetch_add(1);
         Poll::<()>::Ready(())
     }));
@@ -182,7 +182,7 @@ fn test_batch_skips_done_and_incomplete_entries_cooperatively() {
     let wake_counter = Arc::new(CountWake(AtomicUsize::new(0)));
     let waker = Waker::from(Arc::clone(&wake_counter));
     let mut context = Context::from_waker(&waker);
-    let mut wait = Box::pin(shutdown.wait());
+    let mut wait = std::pin::pin!(shutdown.wait());
 
     assert!(wait.as_mut().poll(&mut context).is_pending());
     assert_eq!(wake_counter.0.load_seq_cst(), 1);
@@ -229,7 +229,7 @@ fn test_wait_error_does_not_stop_later_shutdown_entries() {
     }
     let application = builder.build_all().expect("build components");
     let mut shutdown = application.begin_shutdown(ShutdownMode::Graceful);
-    let mut wait = Box::pin(shutdown.wait());
+    let mut wait = std::pin::pin!(shutdown.wait());
     let mut context = Context::from_waker(Waker::noop());
     let mut result = None;
     for _ in 0..16 {
@@ -253,7 +253,7 @@ fn test_empty_and_batch_boundary_shutdowns_only_yield_when_work_remains() {
         let wake_counter = Arc::new(CountWake(AtomicUsize::new(0)));
         let waker = Waker::from(Arc::clone(&wake_counter));
         let mut context = Context::from_waker(&waker);
-        let mut wait = Box::pin(shutdown.wait());
+        let mut wait = std::pin::pin!(shutdown.wait());
         let poll = wait.as_mut().poll(&mut context);
 
         if count <= 64 {
@@ -375,7 +375,7 @@ fn test_cancelling_at_batch_boundary_retains_active_wait_and_deadlines() {
             std::time::Duration::from_secs(7),
         ]
     );
-    let mut resumed_wait = Box::pin(shutdown.wait());
+    let mut resumed_wait = std::pin::pin!(shutdown.wait());
     assert!(resumed_wait.as_mut().poll(&mut context).is_pending());
     assert_eq!(wake_counter.0.load_seq_cst(), 1);
     assert_eq!(wait_starts.load_seq_cst(), 1);
@@ -434,7 +434,7 @@ fn test_ready_overall_deadline_wins_at_batch_yield_boundary() {
     let wake_counter = Arc::new(CountWake(AtomicUsize::new(0)));
     let waker = Waker::from(Arc::clone(&wake_counter));
     let mut context = Context::from_waker(&waker);
-    let mut wait = Box::pin(shutdown.wait());
+    let mut wait = std::pin::pin!(shutdown.wait());
 
     let result = match wait.as_mut().poll(&mut context) {
         Poll::Ready(result) => result,
@@ -505,7 +505,7 @@ fn test_newly_started_ready_wait_wins_before_overall_deadline_at_batch_boundary(
 
     let application = builder.build_all().expect("build components");
     let mut shutdown = application.begin_shutdown(ShutdownMode::Graceful);
-    let mut wait = Box::pin(shutdown.wait());
+    let mut wait = std::pin::pin!(shutdown.wait());
     let result = support::shutdown_timer::ready(wait.as_mut());
 
     let error = result.expect_err("overall deadline should be reported");
