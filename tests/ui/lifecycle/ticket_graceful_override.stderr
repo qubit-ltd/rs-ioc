@@ -1,13 +1,11 @@
 error[E0599]: no method named `with_graceful_stop` found for struct `Managed<T>` in the current scope
   --> tests/ui/lifecycle/ticket_graceful_override.rs:20:6
    |
-14 |       let _managed = Managed::asynchronous_with_graceful_ticket(
-   |  ____________________-
-15 | |         Arc::new(1_u8),
-16 | |         |_| Ok::<(), CleanupError>(()),
-17 | |         |_| Ok::<(), CleanupError>(()),
-...  |
-20 | |     .with_graceful_stop(|_| Ok(()));
-   | |     -^^^^^^^^^^^^^^^^^^ method not found in `Managed<u8>`
-   | |_____|
-   |
+14 |     let _managed = Managed::asynchronous_with_graceful_ticket(
+15 |         Arc::new(1_u8),
+16 |         |_| Ok::<(), CleanupError>(()),
+17 |         |_| Ok::<(), CleanupError>(()),
+18 |         |_, ()| Box::pin(async { Ok(()) }),
+19 |     )
+20 |     .with_graceful_stop(|_| Ok(()));
+   |      ^^^^^^^^^^^^^^^^^^ method not found in `Managed<u8>`
