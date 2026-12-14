@@ -6,7 +6,6 @@
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
 
-use qubit_atomic::atomic::primitive::AtomicBool;
 use std::future::Future;
 use std::pin::Pin;
 use std::pin::pin;
@@ -17,6 +16,7 @@ use std::task::Poll;
 use std::task::Waker;
 use std::time::Duration;
 
+use qubit_atomic::atomic::primitive::AtomicBool;
 use qubit_ioc::WaitPolicy;
 
 /// A manually triggered future used to control shutdown timing in tests.

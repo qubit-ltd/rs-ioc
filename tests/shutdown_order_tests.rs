@@ -6,7 +6,6 @@
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
 
-use qubit_atomic::atomic::primitive::{AtomicBool, AtomicUsize};
 use std::future::Future;
 use std::pin::pin;
 use std::sync::Arc;
@@ -15,6 +14,8 @@ use std::task::Context;
 use std::task::Poll;
 use std::task::Waker;
 
+use qubit_atomic::atomic::primitive::AtomicBool;
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use qubit_ioc::Application;
 use qubit_ioc::ApplicationState;
 use qubit_ioc::BindingOptions;

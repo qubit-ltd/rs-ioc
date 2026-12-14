@@ -7,7 +7,6 @@
 // =============================================================================
 //! Ownership guarantees for managed values, applications, and shutdown handles.
 
-use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::cell::Cell;
 use std::future::Future;
 use std::panic::AssertUnwindSafe;
@@ -17,6 +16,7 @@ use std::task::Context;
 use std::task::Poll;
 use std::task::Waker;
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use qubit_ioc::Application;
 use qubit_ioc::ApplicationContext;
 use qubit_ioc::ContainerBuilder;

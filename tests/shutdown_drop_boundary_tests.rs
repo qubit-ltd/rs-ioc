@@ -8,7 +8,6 @@
 
 mod support;
 
-use qubit_atomic::atomic::primitive::{AtomicBool, AtomicUsize};
 use std::any::Any;
 use std::future::Future;
 use std::panic::AssertUnwindSafe;
@@ -19,6 +18,8 @@ use std::task::Context;
 use std::task::Poll;
 use std::time::Duration;
 
+use qubit_atomic::atomic::primitive::AtomicBool;
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use qubit_ioc::CleanupError;
 use qubit_ioc::ContainerBuilder;
 use qubit_ioc::Managed;

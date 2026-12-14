@@ -8,7 +8,6 @@
 
 mod support;
 
-use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::error::Error;
 use std::future::Future;
 use std::io;
@@ -17,6 +16,7 @@ use std::task::Context;
 use std::task::Poll;
 use std::time::Duration;
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use qubit_ioc::ApplicationState;
 use qubit_ioc::BindingId;
 use qubit_ioc::BindingKey;

@@ -9,12 +9,12 @@
 #[allow(dead_code)]
 mod support;
 
-use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::error::Error;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::time::Duration;
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use qubit_ioc::Application;
 use qubit_ioc::BindingKey;
 use qubit_ioc::CleanupError;

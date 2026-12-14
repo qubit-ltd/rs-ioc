@@ -6,9 +6,9 @@
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
 
-use qubit_atomic::atomic::primitive::AtomicUsize;
 use std::sync::Arc;
 
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use qubit_ioc::BuildError;
 use qubit_ioc::ContainerBuilder;
 use qubit_ioc::Dependency;
