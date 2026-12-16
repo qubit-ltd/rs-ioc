@@ -68,7 +68,7 @@ qubit-config = { version = "^0.16", path = "../rs-config", optional = true }
 serde = { version = "^1.0", features = ["derive"] }
 trybuild = "^1.0"
 tokio = { version = "^1.54", features = ["rt", "sync", "time"] }
-qubit-spi = "^0.14"
+qubit-spi = "^0.15"
 
 [patch.crates-io]
 qubit-datatype = { path = "../rs-datatype" }
