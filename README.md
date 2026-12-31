@@ -20,7 +20,7 @@ Add `qubit-ioc` to your dependencies:
 
 ```toml
 [dependencies]
-qubit-ioc = "0.4"
+qubit-ioc = "^0.5"
 ```
 
 The default features are `macros` and `config`. To use only the manual runtime,
@@ -108,7 +108,7 @@ selected service's dependency graph before constructing either component.
 Disable default features to use the manual runtime; see the [`readme_manual` example](examples/readme_manual.rs) for a complete runnable registration path:
 
 ```toml
-qubit-ioc = { version = "0.4", default-features = false }
+qubit-ioc = { version = "0.5", default-features = false }
 ```
 
 The [user guide](doc/user_guide.md) covers roots, profiles, selection rules, errors, and shutdown responsibilities. The self-maintained [`ioc_cross_crate` fixture](tests/fixtures/ioc_cross_crate/) exercises external provider registration and application assembly; the [`public_definition_consumer` fixture](tests/fixtures/public_definition_consumer/) checks use of public definitions without default features.

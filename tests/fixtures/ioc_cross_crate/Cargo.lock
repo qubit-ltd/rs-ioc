@@ -22,9 +22,9 @@ dependencies = [
 
 [[package]]
 name = "cc"
-version = "1.14.0"
+version = "1.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e2c83b047f9bcb5587644e37662f4d130495e397921920a78a9f7508bb9f9fc9"
+checksum = "7739e4728d64ba8d226aaa7b43327ae0f9c96845bd55e846e2611132900b3be4"
 dependencies = [
  "find-msvc-tools",
  "shlex",
@@ -72,9 +72,9 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "libc"
-version = "0.2.191"
+version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
 name = "memchr"
@@ -108,9 +108,9 @@ dependencies = [
 
 [[package]]
 name = "proc-macro2"
-version = "1.0.107"
+version = "1.0.113"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
+checksum = "00f528c9ee4b908f08eb962dc889d0131b4f10de6eecd9e83c18fbaee1bef229"
 dependencies = [
  "unicode-ident",
 ]
@@ -127,7 +127,9 @@ dependencies = [
 
 [[package]]
 name = "qubit-atomic"
-version = "0.19.0"
+version = "0.19.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8f459fb1971367c2e04dd039f68ed9c5a5d970f14ed367951cab0dd37b3f9767"
 dependencies = [
  "arc-swap",
  "portable-atomic",
@@ -135,16 +137,18 @@ dependencies = [
 
 [[package]]
 name = "qubit-budget"
-version = "0.10.6"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "219068feb6a5d20d85a3d286d98b2b65ef9eb2cc892e105fbf3ae53b126a1861"
+checksum = "95d4618e3d6506949e67681eabd91c39f396cf989e84b6c8f1db228f3c6b06d9"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
 name = "qubit-config"
-version = "0.16.0"
+version = "0.18.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "64eaaa3ac990a46067c2c97fac65380022ea304c70e6a430eb8b8891135c626a"
 dependencies = [
  "qubit-budget",
  "qubit-datatype",
@@ -160,9 +164,9 @@ dependencies = [
 
 [[package]]
 name = "qubit-datatype"
-version = "0.16.2"
+version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5660ee0c71b842bb53de1d32ab640051b4c53451e58e5b9b1d8d11c75887dcfd"
+checksum = "b2cb8485106266fbad8be3db3b9a4459851efbb48ab57a2780b1738554f50e1e"
 dependencies = [
  "qubit-budget",
  "qubit-json",
@@ -173,16 +177,16 @@ dependencies = [
 
 [[package]]
 name = "qubit-io"
-version = "0.19.8"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b301636f05e9c30020615cbe0a5fb7491bafdf347f51212e069a7765c7ed1c62"
+checksum = "795645bd84464d4b7d1743429b18dac6a233c83e638dca080fa6df7c1dfcd735"
 dependencies = [
  "qubit-utils",
 ]
 
 [[package]]
 name = "qubit-ioc"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "qubit-atomic",
  "qubit-config",
@@ -224,9 +228,7 @@ dependencies = [
 
 [[package]]
 name = "qubit-ioc-macros"
-version = "0.4.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ab337d9dd6b29651479506bf60945a05123277a89a07c7df6e43cce2f4f53ce6"
+version = "0.5.0"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -236,9 +238,9 @@ dependencies = [
 
 [[package]]
 name = "qubit-json"
-version = "0.13.3"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "813c905f763a1186059216d760086595e8e15ac1dabcbd549ab9b904a04c0232"
+checksum = "25c005e839924b7687ffb3162ba977421d5aabbc9454225cebd9a54976ead4d2"
 dependencies = [
  "qubit-budget",
  "qubit-io",
@@ -250,10 +252,11 @@ dependencies = [
 
 [[package]]
 name = "qubit-redact"
-version = "0.11.2"
+version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee3f546a5a6957a1b729c89148eb1927550691b8843685db6e906f97012fca53"
+checksum = "8d1f205629c02b4d33c7e3df2da6ef4c79c030067fb2525422758d9fa0484678"
 dependencies = [
+ "qubit-atomic",
  "qubit-budget",
  "qubit-json",
  "serde",
@@ -262,15 +265,15 @@ dependencies = [
 
 [[package]]
 name = "qubit-utils"
-version = "0.3.6"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d283413cb30f5ed919c9a4afbafadb6b82d35e419993b2a1f9167b9b9939c97a"
+checksum = "724c1ec67e0d4dd487bf5bcd9691bfbbfaedbe94f63fb0a64bb28e46aa87f584"
 
 [[package]]
 name = "qubit-value"
-version = "0.14.0"
+version = "0.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "05cfeb9bb3aa9f6ab0491df39d275421949b1fdcdb46a9ab0f46afc51853fb4f"
+checksum = "2d76a0c1961e07f111eb2d3ee63134c4fc42fca6b7b3a8c42f570d0ef036ec1a"
 dependencies = [
  "qubit-budget",
  "qubit-datatype",
@@ -329,9 +332,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.157"
+version = "1.0.158"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
+checksum = "32677bed4724cf5acfc0a6e253be59bdf934239bd35e0e5f7c67966db69bf39a"
 dependencies = [
  "itoa",
  "memchr",
@@ -372,9 +375,9 @@ dependencies = [
 
 [[package]]
 name = "syn"
-version = "3.0.10"
+version = "3.0.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79"
+checksum = "eb102dd243519ded5f695c9d8e4dcf10756668fc35e65f6ed224d41b6f616c01"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -383,22 +386,23 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.21"
+version = "2.0.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e"
+checksum = "4dc5c747d4823c24c0773989248e657999da4f3e6eba09d54d797c5f3f74dced"
 dependencies = [
  "thiserror-impl",
 ]
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.21"
+version = "2.0.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524"
+checksum = "285a655135c72c8fd80c76908cedb9aeff76faef0b3dc113efee16578a50aa0d"
 dependencies = [
  "proc-macro2",
  "quote",
  "syn",
+ "unicode-ident",
 ]
 
 [[package]]
@@ -412,9 +416,9 @@ dependencies = [
 
 [[package]]
 name = "toml_edit"
-version = "0.25.21+spec-1.1.0"
+version = "0.25.22+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "88497dab46de5bf343ec66b05c251e48c6213f3e9170c70a70a823f7abe886a4"
+checksum = "6b9e2f174230a9e221833335599d494f42b5888d57ba05bad4ea1eea52708a79"
 dependencies = [
  "indexmap",
  "toml_datetime",

@@ -1,5 +1,6 @@
 [workspace.package]
-version = "0.4.3"
+version = "0.5.0"
+rust-version = "1.100.1"
 
 [workspace]
 members = [".", "macros"]
@@ -9,7 +10,7 @@ resolver = "3"
 name = "qubit-ioc"
 version.workspace = true
 edition = "2024"
-rust-version = "1.100.1"
+rust-version.workspace = true
 authors = ["Haixing Hu <starfish.hu@gmail.com>"]
 license = "Apache-2.0"
 repository = "https://github.com/qubit-ltd/rs-ioc"
@@ -61,14 +62,14 @@ config = ["dep:qubit-config", "dep:serde"]
 qubit-atomic = { version = "^0.19" }
 thiserror = "^2.0"
 serde = { version = "^1.0", optional = true }
-qubit-ioc-macros = { version = "^0.4", optional = true }
-qubit-config = { version = "^0.16", path = "../rs-config", optional = true }
+qubit-ioc-macros = { version = "^0.5", optional = true , path = "macros" }
+qubit-config = { version = "^0.18", optional = true }
 
 [dev-dependencies]
 serde = { version = "^1.0", features = ["derive"] }
 trybuild = "^1.0"
 tokio = { version = "^1.54", features = ["rt", "sync", "time"] }
-qubit-spi = "^0.15"
+qubit-spi = "^0.16"
 
 [patch.crates-io]
 qubit-datatype = { path = "../rs-datatype" }
